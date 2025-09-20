@@ -4,12 +4,14 @@ import { StyleSheet,} from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import ThemedButton from '@/components/ThemedButton'
 import ThemedText from '@/components/ThemedText'
+import { UserProvider } from '@/contexts/UserContext'
+import { useUser } from '@/hooks/useUser'
 
 const RootLayout = () => {
 
 
   return (
-    <>
+    <UserProvider>
       <StatusBar style = "auto" />
         <Stack screenOptions={{
             headerStyle: { backgroundColor: "#58a6ffff",},
@@ -33,7 +35,7 @@ const RootLayout = () => {
           }}/>          
 
         </Stack>
-    </>    
+    </UserProvider>    
   )
 }
 

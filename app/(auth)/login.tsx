@@ -5,16 +5,21 @@ import BGLogin from '@/components/BGLogin'
 import { Link } from 'expo-router'
 import ThemedButton from '@/components/ThemedButton'
 import ThemedText from '@/components/ThemedText'
+import { useUser } from '@/hooks/useUser'
 
 
 const login = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
 
+    const { login } = useUser();
     
-    const handleLogin =() =>{
-        console.log("Form submitted....!!!");
-        
+    const handleLogin = async() =>{
+       try {
+            await login(email, password);
+        } catch (error) {
+            
+        }
     }
 
   return (

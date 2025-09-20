@@ -1,10 +1,10 @@
 import React, { useState } from 'react'
-import { View, StyleSheet, Text, KeyboardAvoidingView, ScrollView, Platform,} from 'react-native'
+import { View, StyleSheet, Text, KeyboardAvoidingView, ScrollView, Platform, TouchableWithoutFeedback, Keyboard,} from 'react-native'
 import ThemedTextInput from '@/components/ThemedTextInput'
 import BGLogin from '@/components/BGLogin'
-import { Link } from 'expo-router'
 import ThemedButton from '@/components/ThemedButton'
 import ThemedText from '@/components/ThemedText'
+import { useUser } from '@/hooks/useUser'
 
 
 const signIn = () => {
@@ -14,44 +14,57 @@ const signIn = () => {
     const [cellNo, setCellNo] = useState('');
     const [password, setPassword] = useState('');
 
-    const handleSignUp =() =>{
-        console.log(`New user: Email: ${email} \n password: ${password}`);
-        
+    const {signUp } = useUser();
+
+    const handleSignUp = async() =>{
+        try {
+            await signUp(name, email,cellNo, password)
+        } catch (error) {
+            
+        }
     }
 
   return (
     <BGLogin style={styles.background}>
-        <KeyboardAvoidingView style={styles.container} 
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            keyboardVerticalOffset={0}>
-                <ScrollView contentContainerStyle={styles.scrollContainer}
-                   keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} >
-                        <View style={styles.formSection}>
-                            <View style={styles.innerContent}>
-                                <Text style={[{ fontSize: 35,}, styles.signInST]}>Create your FREE account</Text>
-                                <ThemedText style={[styles.labelS,{marginTop:"5%"}]}>Name</ThemedText>
-                                <ThemedTextInput style={[styles.inputFields,{ marginTop: 1,}]} placeholder="Enter your username"/>
-                                <ThemedText style={[styles.labelS,{marginTop:"3%"}]}>Email</ThemedText>
-                                <ThemedTextInput style={[styles.inputFields,{ marginTop: 1,}]}
-                                                 placeholder="Enter email address"
-                                                 keyboardType='email-address'
-                                                 onChangeText={setEmail}
-                                                 value={email}/>
-                                <ThemedText style={[styles.labelS,{marginTop:"3%"}]}>Cell No</ThemedText>
-                                <ThemedTextInput style={[styles.inputFields,{ marginTop: 3,}]} placeholder="Enter your phone number"/>
-                                <ThemedText style={[styles.labelS,{marginTop:"3%"}]}>New Password</ThemedText>
-                                <ThemedTextInput style={[styles.inputFields,{ marginTop: 3,}]}
-                                                 placeholder="Enter password"
-                                                 secureTextEntry
-                                                 onChangeText={setPassword}
-                                                 value={password}/>                               
-                                <ThemedButton onPress={handleSignUp} style={styles.loginBnt}>
-                                <ThemedText style={{fontSize: 20, color: "#f7fdffff"}}>Create your Account</ThemedText>
-                                </ThemedButton>
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+            <KeyboardAvoidingView style={styles.container} 
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                keyboardVerticalOffset={0}>
+                    <ScrollView contentContainerStyle={styles.scrollContainer}
+                    keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} >
+                            <View style={styles.formSection}>
+                                <View style={styles.innerContent}>
+                                    <Text style={[{ fontSize: 35,}, styles.signInST]}>Create your FREE account</Text>
+                                    <ThemedText style={[styles.labelS,{marginTop:"5%"}]}>Name</ThemedText>
+                                    <ThemedTextInput style={[styles.inputFields,{ marginTop: 1,}]} 
+                                                    placeholder="Enter your username"
+                                                    onChangeText={setName}
+                                                    value={name}/>
+                                    <ThemedText style={[styles.labelS,{marginTop:"3%"}]}>Email</ThemedText>
+                                    <ThemedTextInput style={[styles.inputFields,{ marginTop: 1,}]}
+                                                    placeholder="Enter email address"
+                                                    keyboardType='email-address'
+                                                    onChangeText={setEmail}
+                                                    value={email}/>
+                                    <ThemedText style={[styles.labelS,{marginTop:"3%"}]}>Cell No</ThemedText>
+                                    <ThemedTextInput style={[styles.inputFields,{ marginTop: 3,}]} 
+                                                    placeholder="Enter your phone number"
+                                                    onChangeText={setCellNo}
+                                                    value={cellNo}/>
+                                    <ThemedText style={[styles.labelS,{marginTop:"3%"}]}>New Password</ThemedText>
+                                    <ThemedTextInput style={[styles.inputFields,{ marginTop: 3,}]}
+                                                    placeholder="Enter password"
+                                                    secureTextEntry
+                                                    onChangeText={setPassword}
+                                                    value={password}/>                               
+                                    <ThemedButton onPress={handleSignUp} style={styles.loginBnt}>
+                                    <ThemedText style={{fontSize: 20, color: "#f7fdffff"}}>Create your Account</ThemedText>
+                                    </ThemedButton>
+                                </View>
                             </View>
-                        </View>
-                </ScrollView>
-        </KeyboardAvoidingView>
+                    </ScrollView>
+            </KeyboardAvoidingView>
+        </TouchableWithoutFeedback>
     </BGLogin>
   )
 }

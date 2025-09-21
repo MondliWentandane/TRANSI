@@ -31,18 +31,27 @@ export function UserProvider({ children }: {children:ReactNode}){
             });
         }catch(error){
             console.log(error);
+            throw error;
         }
     }
-    async function signUp(name: string,email: string, password:string){
+    async function signUp(name: string,email: string,cellNo: string, password:string){
         try{
             await account.create(ID.unique(), email, password, name);
             await login(email, password)
         }catch(error){
             console.log(error);
-            
+            throw error;
         }
     }
-    async function logOut(){}
+    async function logOut(){
+        try {
+            await account.deleteSession('current');
+            setUser(null)
+        } catch (error) {
+            console.log("Logout error", error)
+            throw error;
+        }
+}
 
     return(
         <UserContext.Provider value={{user, login, signUp, logOut}}>

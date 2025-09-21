@@ -1,14 +1,12 @@
-import { Link, Slot, Stack } from 'expo-router'
+import { Link, Stack } from 'expo-router'
 import React from 'react'
 import { StyleSheet,} from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import ThemedButton from '@/components/ThemedButton'
 import ThemedText from '@/components/ThemedText'
 import { UserProvider } from '@/contexts/UserContext'
-import { useUser } from '@/hooks/useUser'
 
 const RootLayout = () => {
-
 
   return (
     <UserProvider>
@@ -17,6 +15,7 @@ const RootLayout = () => {
             headerStyle: { backgroundColor: "#58a6ffff",},
             headerTintColor: "#58a6ffff", title: ""
         }} initialRouteName='Home'>
+          
         <Stack.Screen name="(auth)/login" options={{headerRight: () => (
               <ThemedButton style={styles.btnSt} onPress={() => console.log('Home button pressed')}>
                 <Link href="/signUp" style={styles.btnText}>

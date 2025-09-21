@@ -12,6 +12,5 @@ export default ThemedView;
 const styles = StyleSheet.create({
     container:{
         flex: 1,
-        backgroundColor: "#d729ddff"
     }
 })

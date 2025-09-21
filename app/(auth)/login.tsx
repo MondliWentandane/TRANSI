@@ -1,11 +1,12 @@
 import React, { useState } from 'react'
-import { View, StyleSheet, Text, KeyboardAvoidingView, ScrollView, Platform,} from 'react-native'
+import { View, StyleSheet, Text, KeyboardAvoidingView, ScrollView, Platform, Alert,} from 'react-native'
 import ThemedTextInput from '@/components/ThemedTextInput'
 import BGLogin from '@/components/BGLogin'
-import { Link } from 'expo-router'
+import { Link, router, useRouter } from 'expo-router'
 import ThemedButton from '@/components/ThemedButton'
 import ThemedText from '@/components/ThemedText'
 import { useUser } from '@/hooks/useUser'
+import { account } from '@/lib/appwrite'
 
 
 const login = () => {
@@ -13,12 +14,35 @@ const login = () => {
     const [password, setPassword] = useState('');
 
     const { login } = useUser();
+    const router = useRouter();
     
     const handleLogin = async() =>{
        try {
+                try {
+                    await account.deleteSession('current');
+                } catch{
+                    
+                }
+
             await login(email, password);
-        } catch (error) {
-            
+            //=== Bellow I am clearing the fields of the user inputs
+            setEmail("");
+            setPassword("");
+            //=== Now I am alerting the user that they are succesfully logged in
+            Alert.alert(
+                "Success",
+                "Successfully Logged In",
+                [{
+                    text: "OK",
+                    onPress: () => router.replace('/(inside)/bookingPg')
+                }]
+            );
+        } catch (error: any) {
+            console.log('Login error:', error);
+            Alert.alert("Login Failed",
+                        "Please check your credentials and try again",
+                        [{ text: "OK"}]
+            );
         }
     }
 
@@ -46,9 +70,6 @@ const login = () => {
                                                  value={password}/>
                                 <Link href="/(auth)/signUp">
                                     <ThemedText>Forgot Password</ThemedText>
-                                </Link>
-                                <Link href="/(inside)/bookingPg">
-                                    <ThemedText style={{}}>Go Test</ThemedText>
                                 </Link>
                                 <ThemedButton onPress={handleLogin} style={styles.loginBnt}>
                                     <ThemedText style={{fontSize: 20, color: "#f7fdffff"}}>Log In</ThemedText>
@@ -115,7 +136,7 @@ const styles= StyleSheet.create({
     loginST:{
         paddingLeft: 105,
         color: "#fafbffff",
-        borderWidth: 0,          // remove border
+        borderWidth: 0,          
         borderColor: '#fafbffff',
     },
     btnsAll:{

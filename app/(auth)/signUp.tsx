@@ -1,10 +1,11 @@
 import React, { useState } from 'react'
-import { View, StyleSheet, Text, KeyboardAvoidingView, ScrollView, Platform, TouchableWithoutFeedback, Keyboard,} from 'react-native'
+import { View, StyleSheet, Text, KeyboardAvoidingView, ScrollView, Platform, TouchableWithoutFeedback, Keyboard, Alert,} from 'react-native'
 import ThemedTextInput from '@/components/ThemedTextInput'
 import BGLogin from '@/components/BGLogin'
 import ThemedButton from '@/components/ThemedButton'
 import ThemedText from '@/components/ThemedText'
 import { useUser } from '@/hooks/useUser'
+import { useRouter } from 'expo-router'
 
 
 const signIn = () => {
@@ -15,12 +16,29 @@ const signIn = () => {
     const [password, setPassword] = useState('');
 
     const {signUp } = useUser();
+    const router = useRouter();
 
     const handleSignUp = async() =>{
         try {
-            await signUp(name, email,cellNo, password)
-        } catch (error) {
-            
+            await signUp(name, email,cellNo, password);
+            //== Below I will be clearing the input fields of the user
+            setName("");
+            setEmail("");
+            setCellNo("");
+            setPassword("");
+            Alert.alert("Success",
+                         "Signed Up Successfully, you can now Log In.",
+                         [{
+                            text: "OK",
+                            onPress:()=> router.replace("/(auth)/login")
+                         }]
+            );
+
+        } catch (error: any) {
+            Alert.alert("SignUp Failed",
+                         "Please check your credentials if they are all provided and valid",
+                         [{text:"OK"}]
+            )
         }
     }
 

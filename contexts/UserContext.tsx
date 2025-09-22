@@ -13,7 +13,7 @@ type UserContextType = {
     login: (email: string, password: string) => Promise<void>;
     signUp: (name: string, email: string, cellNo: string, password:string)=> Promise<void>;
     logOut: ()=> void;
-}
+};
 
 export const UserContext = createContext<UserContextType | null>(null);
 

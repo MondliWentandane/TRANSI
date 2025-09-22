@@ -7,6 +7,9 @@ import ThemedText from '@/components/ThemedText'
 import ThemedButton from '@/components/ThemedButton'
 import { Ionicons, MaterialIcons, FontAwesome, AntDesign } from '@expo/vector-icons';
 
+// ✅ ADDED: Import Google Maps component
+import GoogleMapComponent from '@/components/GoogleMapComponent';
+
 const BookingPg = () => {
   const { logOut } = useUser();
   const router = useRouter();
@@ -32,36 +35,54 @@ const BookingPg = () => {
     }
   };
 
+  // ✅ ADDED: Handler for map region changes (optional - you can use this later for tracking user's map interactions)
+  const handleMapRegionChange = (region: any) => {
+    // You can handle map region changes here if needed for future features
+    console.log('Map region changed:', region);
+  };
+
   return (
     <ThemedView style={styles.container}>
       <ThemedView style={styles.mapSection}>
-        <ThemedButton onPress={handleLogout} style={styles.logoutBtn}>
-        <ThemedText style={styles.logoutText}>Logout</ThemedText>
-      </ThemedButton>
+         <ThemedButton onPress={handleLogout} style={styles.logoutBtn}>
+            <ThemedText style={styles.logoutText}>Logout</ThemedText>
+         </ThemedButton>
+         
+         {/* ✅ ADDED: Google Maps component - this replaces the empty map section */}
+         <GoogleMapComponent 
+           style={styles.mapContainer}
+           onRegionChange={handleMapRegionChange}
+           showUserLocation={true}
+           showsMyLocationButton={true}
+         />
       </ThemedView>
+      
       <ThemedView style={styles.destSection}>
         <ThemedView style={styles.rowOne}>
           <ThemedText style={[{fontSize: 26, marginTop: 3,}]}>Distance</ThemedText>
           <ThemedText style={[{fontSize: 17, marginTop: 11,}]}>2km</ThemedText>
         </ThemedView>
         <ThemedView style={styles.rowTwo}>
-          <ThemedView style={styles.cicrle}></ThemedView>
+          <ThemedView style={styles.cicrle}>
+            <Ionicons name='location-sharp' size={33} color="#1b2bc2ff"/>
+          </ThemedView>
           <ThemedView style={styles.destWords}>
             <ThemedText style={[{fontSize: 21, marginTop: 1,}]}>From</ThemedText>
             <ThemedText style={[{fontSize: 14, marginTop: 1,}]}>159 MarshalStreet, Pol</ThemedText>
           </ThemedView>
-          <Ionicons name='pencil-sharp' size={34} color="#f3f1f1ff"/>
+          <Ionicons style={{marginTop: 8}} name='pencil-sharp' size={34} color="#f3f1f1ff"/>
         </ThemedView>
         <ThemedView style={styles.rowThree}>
-          <ThemedView style={styles.cicrle}></ThemedView>
-          <ThemedView style={styles.destWords}>
-            <ThemedText style={[{fontSize: 21, marginTop: 1,}]}>From</ThemedText>
-            <ThemedText style={[{fontSize: 14, marginTop: 1,}]}>159 MarshalStreet, Pol</ThemedText>
+          <ThemedView style={styles.cicrle}>
+            <Ionicons name='location-sharp' size={33}/>
           </ThemedView>
-          <Ionicons name='pencil-sharp' size={34} color="#f3f1f1ff"/>
+          <ThemedView style={styles.destWords}>
+            <ThemedText style={[{fontSize: 21, marginTop: 1,}]}>Destination</ThemedText>
+            <ThemedText style={[{fontSize: 14, marginTop: 1,}]}>109 Bicard Street, Pol</ThemedText>
+          </ThemedView>
+          <Ionicons style={{marginTop: 8}} name='pencil-sharp' size={34} color="#f3f1f1ff"/>
         </ThemedView>
       </ThemedView>
-      
     </ThemedView>
   )
 }
@@ -77,9 +98,15 @@ const styles = StyleSheet.create({
     flexDirection: "column"
   },
    logoutBtn: {
-    marginTop: 50,
+    // ✅ ADDED: Position absolute to overlay on top of the map
+    position: 'absolute',
+    top: 50,
+    right: 20,
+    zIndex: 1000, // ✅ ADDED: High z-index to ensure it appears above the map
+    marginTop: 0, // ✅ CHANGED: Removed marginTop since we're using absolute positioning
     borderRadius: 8,
-    width: "20%"
+    width: "20%",
+    backgroundColor: '#ff4444', // ✅ ADDED: Background color to make button visible on map
   },
   logoutText: {
     color: '#fff',
@@ -88,7 +115,14 @@ const styles = StyleSheet.create({
   },
   mapSection: {
     flex: 0.8,
-    backgroundColor: "#8bb3e0ff"
+    backgroundColor: "#8bb3e0ff", // This will be covered by the map
+    position: 'relative', // ✅ ADDED: Needed for absolute positioning of logout button
+  },
+  // ✅ ADDED: Style for the map container to fill the mapSection
+  mapContainer: {
+    flex: 1,
+    width: '100%',
+    height: '100%',
   },
   destSection: {
     backgroundColor: "#347cdaff",
@@ -106,21 +140,35 @@ const styles = StyleSheet.create({
   rowTwo:{
     display: "flex",
     flexDirection: 'row',
+     gap: 9,
     flex: 0.18,
+    alignItems: "center",
+    paddingHorizontal: 5
   },
   rowThree:{
     display: "flex",
     flexDirection: 'row',
+    gap: 9,
     flex: 0.18,
+    alignItems: "center",
+    paddingHorizontal: 5
   },
   cicrle:{
-  width: "1%",         
-  height: "80%",          
-  borderRadius: 25, 
+    backgroundColor: "#e0eaffff",
+    width: 55,         
+    height: 55,          
+    borderRadius: 20, 
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center"
   
   },
   destWords:{
-    
+    flex: 5,
+    justifyContent: "center"
+  },
+  Icons:{
+    color: "#1a4eadff"
   }
   
 })

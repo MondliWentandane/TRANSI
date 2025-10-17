@@ -3,9 +3,11 @@ import React, { useRef, useEffect } from 'react';
 import { StyleSheet, View, ActivityIndicator, Alert } from 'react-native';
 import MapView, { Region } from 'react-native-maps';
 import { useLocation, LocationRegion } from '@/hooks/useLocation';
+import { Ionicons, MaterialIcons, FontAwesome, AntDesign } from '@expo/vector-icons';
 import { CONFIG } from '@/constants/Config';
 import ThemedView from '@/components/ThemedView';
 import ThemedText from '@/components/ThemedText';
+
 
 interface GoogleMapComponentProps {
   style?: any;
@@ -107,7 +109,7 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
       {permissionGranted && location && (
         <View style={styles.statusContainer}>
           <ThemedText style={styles.statusText}>
-            📍 Current Location: {location.latitude.toFixed(4)}, {location.longitude.toFixed(4)}
+            Current Location: {location.latitude.toFixed(4)}, {location.longitude.toFixed(4)}
           </ThemedText>
         </View>
       )}
@@ -135,7 +137,7 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
             style={styles.refreshButton}
             onPress={handleMyLocationPress}
           >
-            🎯 My Location
+            <Ionicons name='locate' size={33} />
           </ThemedText>
         </View>
       )}
@@ -155,7 +157,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f8f9fa',
+    backgroundColor: '#f8f9faff',
   },
   loadingText: {
     marginTop: 10,
@@ -182,11 +184,11 @@ const styles = StyleSheet.create({
   },
   statusContainer: {
     position: 'absolute',
-    top: 10,
-    left: 10,
-    right: 10,
+    top: 7,
+    left: 5,
+    right: 5,
     zIndex: 1000,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    backgroundColor: '#0e5caf9d',
     padding: 8,
     borderRadius: 8,
   },
@@ -202,7 +204,7 @@ const styles = StyleSheet.create({
     zIndex: 1000,
   },
   refreshButton: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#127df09d',
     color: 'white',
     paddingHorizontal: 15,
     paddingVertical: 10,

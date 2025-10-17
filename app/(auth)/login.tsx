@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { View, StyleSheet, Text, KeyboardAvoidingView, ScrollView, Platform, Alert,} from 'react-native'
 import ThemedTextInput from '@/components/ThemedTextInput'
 import BGLogin from '@/components/BGLogin'
@@ -12,9 +12,14 @@ import { account } from '@/lib/appwrite'
 const login = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const { login, user, loading } = useUser();
 
-    const { login } = useUser();
-    const router = useRouter();
+    // ✅ NEW: Redirect if already logged in
+    useEffect(() => {
+        if (user && !loading) {
+        router.replace('/(inside)/bookingPg');
+        }
+    }, [user, loading]);
     
     const handleLogin = async() =>{
        try {
@@ -44,6 +49,16 @@ const login = () => {
                         [{ text: "OK"}]
             );
         }
+    };
+
+     if (loading) {
+        return (
+        <BGLogin style={styles.background}>
+            <View style={styles.loadingContainer}>
+            <ThemedText>Checking authentication...</ThemedText>
+            </View>
+        </BGLogin>
+        );
     }
 
   return (
@@ -96,7 +111,19 @@ export default login
 const styles= StyleSheet.create({
     background: {
     flex: 1, 
-  },
+    },
+    loadingContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        backgroundColor: 'transparent',
+    },
+    loadingText: {
+        marginTop: 15,
+        fontSize: 16,
+        color: "#fafbffff",
+        textAlign: 'center',
+    },
     container:{
         flex: 1
     },

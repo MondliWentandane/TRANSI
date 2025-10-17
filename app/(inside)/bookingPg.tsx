@@ -8,7 +8,7 @@ import ThemedButton from '@/components/ThemedButton'
 import { Ionicons, MaterialIcons, FontAwesome, AntDesign } from '@expo/vector-icons';
 
 // ✅ ADDED: Import Google Maps component
-import GoogleMapComponent from '@/components/GoogleMapComponent';
+import GoogleMapComponent from '@/features/map/components/GoogleMapComponent';
 
 const BookingPg = () => {
   const { logOut } = useUser();
@@ -115,10 +115,9 @@ const styles = StyleSheet.create({
   },
   mapSection: {
     flex: 0.8,
-    backgroundColor: "#8bb3e0ff", // This will be covered by the map
-    position: 'relative', // ✅ ADDED: Needed for absolute positioning of logout button
+    backgroundColor: "#8bb3e0ff", 
+    position: 'relative',
   },
-  // ✅ ADDED: Style for the map container to fill the mapSection
   mapContainer: {
     flex: 1,
     width: '100%',

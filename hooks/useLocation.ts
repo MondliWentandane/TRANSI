@@ -3,11 +3,15 @@ import { useState, useEffect } from 'react';
 import * as Location from 'expo-location';
 import { Alert } from 'react-native';
 
+//=== In my code bellow I am getting the users current GPS Location ===
+//=== 
+
+
 export interface LocationCoords {
   latitude: number;
   longitude: number;
 }
-
+//=== Bellow I am adding deltas which is used for  zoom levels. Note that it helps in displaying a map view
 export interface LocationRegion extends LocationCoords {
   latitudeDelta: number;
   longitudeDelta: number;
@@ -30,6 +34,7 @@ export const useLocation = (): UseLocationReturn => {
   const [error, setError] = useState<string | null>(null);
   const [permissionGranted, setPermissionGranted] = useState(false);
 
+  //=== In this function I am asking for permission to access the users location
   const requestPermission = async (): Promise<boolean> => {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
@@ -71,19 +76,16 @@ export const useLocation = (): UseLocationReturn => {
     setError(null);
 
     try {
-      // Check if permission is granted first
+      //==== Checking if permission is granted first from the above methos
       const hasPermission = await requestPermission();
-      
       if (!hasPermission) {
         setLoading(false);
         return;
       }
 
-      // ✅ FIXED: Removed timeout option that doesn't exist in Expo LocationOptions
       // Get current position with proper Expo location options
       const currentLocation = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.High,
-        // ✅ REMOVED: timeout option - not supported by Expo
       });
 
       const coords: LocationCoords = {
@@ -104,7 +106,7 @@ export const useLocation = (): UseLocationReturn => {
     } catch (err: any) {
       console.error('Location error:', err);
       
-      // ✅ UPDATED: Handle Expo-specific error codes
+      //  UPDATED: Handle Expo-specific error codes
       if (err.code === 'E_LOCATION_SERVICES_DISABLED') {
         setError('Location services are disabled. Please enable them in settings.');
       } else if (err.code === 'E_LOCATION_UNAVAILABLE') {

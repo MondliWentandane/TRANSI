@@ -1,13 +1,13 @@
 import { useContext } from "react";
 import { UserContext } from "@/contexts/UserContext";
 
-export function useUser(){
-    const context = useContext(UserContext);
-
-    if(!context){
-        throw new Error("userUser must beused within a UserProvider");
-    }
-    return context
+//==== This page contains functions that are available to the current logged in user.
+export function useUser() {
+  const context = useContext(UserContext);
+  if (!context) {
+    throw new Error("useUser must be used within a UserProvider");
+  }
+  return context;
 }
 
 

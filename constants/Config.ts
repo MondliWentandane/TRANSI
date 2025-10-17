@@ -1,7 +1,7 @@
 // constants/Config.ts
 export const CONFIG = {
   // Replace with your actual Google Maps API key
-  GOOGLE_MAPS_API_KEY: 'YOUR_GOOGLE_MAPS_API_KEY_HERE',
+  GOOGLE_MAPS_API_KEY: 'AIzaSyDNitt_Uk06MyarxQdVN8f9qQb8hP8k7o4',
   
   // Default location (Polokwane coordinates as fallback)
   DEFAULT_LOCATION: {

@@ -1,5 +1,5 @@
 import React from 'react'
-import { StyleSheet, Alert } from 'react-native'
+import { StyleSheet, Alert, Pressable } from 'react-native'
 import { useRouter } from 'expo-router'
 import ThemedView from '@/components/ThemedView'
 import { useUser } from '@/hooks/useUser'
@@ -82,7 +82,17 @@ const BookingPg = () => {
           </ThemedView>
           <Ionicons style={{marginTop: 8}} name='pencil-sharp' size={34} color="#f3f1f1ff"/>
         </ThemedView>
+        <ThemedView style={styles.rowFour}>
+          <ThemedText style={[{fontSize: 22, marginTop: 3,}]}>Suggestion</ThemedText>
+        </ThemedView>
+        <ThemedView style={styles.rowFive}>
+          <Pressable style={styles.optionsBtns}>
+            <Ionicons name='location' size={26}/>
+            <ThemedText style={{fontSize: 20,}}>Seshego</ThemedText>
+          </Pressable>
+        </ThemedView>
       </ThemedView>
+      
     </ThemedView>
   )
 }
@@ -152,6 +162,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 5
   },
+  rowFour:{
+    backgroundColor: "#cc3636ff",
+    textAlign: "left",
+    flex: 0.1,
+    alignItems: "center",
+    paddingHorizontal: 5
+  },
+  rowFive:{
+    backgroundColor: "#7fcc36ff",
+    display: "flex",
+    flexDirection: 'row',
+    gap: 3,
+    flexWrap: 'wrap',
+    flex: 0.19,
+    alignItems: "center",
+    paddingHorizontal: 5,
+
+  },
   cicrle:{
     backgroundColor: "#e0eaffff",
     width: 55,         
@@ -160,7 +188,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center"
-  
   },
   destWords:{
     flex: 5,
@@ -168,6 +195,11 @@ const styles = StyleSheet.create({
   },
   Icons:{
     color: "#1a4eadff"
+  },
+  //==== Style for suggested locations sections ======
+  optionsBtns:{
+    display: 'flex',
+    flexDirection: 'row',
   }
   
 })

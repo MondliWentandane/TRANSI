@@ -7,8 +7,8 @@ import ThemedText from '@/components/ThemedText'
 import ThemedButton from '@/components/ThemedButton'
 import { Ionicons, MaterialIcons, FontAwesome, AntDesign } from '@expo/vector-icons';
 
-// ✅ ADDED: Import Google Maps component
 import GoogleMapComponent from '@/features/map/components/GoogleMapComponent';
+import ThemedTextInput from '@/components/ThemedTextInput'
 
 const BookingPg = () => {
   const { logOut } = useUser();
@@ -35,27 +35,23 @@ const BookingPg = () => {
     }
   };
 
-  // ✅ ADDED: Handler for map region changes (optional - you can use this later for tracking user's map interactions)
+  
   const handleMapRegionChange = (region: any) => {
-    // You can handle map region changes here if needed for future features
     console.log('Map region changed:', region);
   };
 
   return (
     <ThemedView style={styles.container}>
-      <ThemedView style={styles.mapSection}>
          <ThemedButton onPress={handleLogout} style={styles.logoutBtn}>
             <ThemedText style={styles.logoutText}>Logout</ThemedText>
          </ThemedButton>
-         
-         {/* ✅ ADDED: Google Maps component - this replaces the empty map section */}
          <GoogleMapComponent 
            style={styles.mapContainer}
            onRegionChange={handleMapRegionChange}
            showUserLocation={true}
            showsMyLocationButton={true}
          />
-      </ThemedView>
+      
       
       <ThemedView style={styles.destSection}>
         <ThemedView style={styles.rowOne}>
@@ -63,32 +59,40 @@ const BookingPg = () => {
           <ThemedText style={[{fontSize: 17, marginTop: 11,}]}>2km</ThemedText>
         </ThemedView>
         <ThemedView style={styles.rowTwo}>
-          <ThemedView style={styles.cicrle}>
-            <Ionicons name='location-sharp' size={33} color="#1b2bc2ff"/>
+          <ThemedView style={styles.SearchSect}>
+            <Ionicons name='search' size={26} style={{alignSelf: "center", marginLeft: 7}}/>
+            <ThemedTextInput style={{width: "95%",marginLeft: 3,fontSize:17,backgroundColor: "#fdfdfdff",}} placeholder='Where to?'/>
           </ThemedView>
-          <ThemedView style={styles.destWords}>
-            <ThemedText style={[{fontSize: 21, marginTop: 1,}]}>From</ThemedText>
-            <ThemedText style={[{fontSize: 14, marginTop: 1,}]}>159 MarshalStreet, Pol</ThemedText>
-          </ThemedView>
-          <Ionicons style={{marginTop: 8}} name='pencil-sharp' size={34} color="#f3f1f1ff"/>
         </ThemedView>
         <ThemedView style={styles.rowThree}>
           <ThemedView style={styles.cicrle}>
-            <Ionicons name='location-sharp' size={33}/>
+            <Ionicons name='location-sharp' size={31} color="#3045bdff"/>
           </ThemedView>
           <ThemedView style={styles.destWords}>
-            <ThemedText style={[{fontSize: 21, marginTop: 1,}]}>Destination</ThemedText>
+            <ThemedText style={[{fontSize: 20, marginTop: 1,}]}>Last Destination</ThemedText>
             <ThemedText style={[{fontSize: 14, marginTop: 1,}]}>109 Bicard Street, Pol</ThemedText>
           </ThemedView>
-          <Ionicons style={{marginTop: 8}} name='pencil-sharp' size={34} color="#f3f1f1ff"/>
         </ThemedView>
         <ThemedView style={styles.rowFour}>
           <ThemedText style={[{fontSize: 22, marginTop: 3,}]}>Suggestion</ThemedText>
         </ThemedView>
+        <ThemedView style={styles.horizontalLine} />
         <ThemedView style={styles.rowFive}>
           <Pressable style={styles.optionsBtns}>
-            <Ionicons name='location' size={26}/>
+            <Ionicons name='location' size={26} color={"#ebf3fcff"}/>
             <ThemedText style={{fontSize: 20,}}>Seshego</ThemedText>
+          </Pressable>
+          <Pressable style={[styles.optionsBtns,{marginLeft:10}]}>
+            <Ionicons name='location' size={26} color={"#ebf3fcff"}/>
+            <ThemedText style={{fontSize: 20,}}>Petermaridzburg</ThemedText>
+          </Pressable>
+          <Pressable style={styles.optionsBtns}>
+            <Ionicons name='location' size={26} color={"#ebf3fcff"}/>
+            <ThemedText style={{fontSize: 20,}}>Palabhorwa</ThemedText>
+          </Pressable>
+          <Pressable style={[styles.optionsBtns,{marginLeft:10}]}>
+            <Ionicons name='location' size={26} color={"#ebf3fcff"}/>
+            <ThemedText style={{fontSize: 20,}}>Mokopane</ThemedText>
           </Pressable>
         </ThemedView>
       </ThemedView>
@@ -107,26 +111,29 @@ const styles = StyleSheet.create({
     display: "flex",
     flexDirection: "column"
   },
+  horizontalLine: {
+    backgroundColor: '#E0E0E0', 
+    width: '100%',
+    textAlign: "left",
+    flex: 0.01,
+    paddingVertical: "-1%",
+    marginBottom: "3%",
+    marginLeft: 12
+  },
    logoutBtn: {
-    // ✅ ADDED: Position absolute to overlay on top of the map
     position: 'absolute',
     top: 50,
     right: 20,
-    zIndex: 1000, // ✅ ADDED: High z-index to ensure it appears above the map
-    marginTop: 0, // ✅ CHANGED: Removed marginTop since we're using absolute positioning
+    zIndex: 1000, 
+    marginTop: 0, 
     borderRadius: 8,
     width: "20%",
-    backgroundColor: '#ff4444', // ✅ ADDED: Background color to make button visible on map
+    backgroundColor: '#ff4444',
   },
   logoutText: {
     color: '#fff',
     fontSize: 16,
     fontWeight: '600',
-  },
-  mapSection: {
-    flex: 0.8,
-    backgroundColor: "#8bb3e0ff", 
-    position: 'relative',
   },
   mapContainer: {
     flex: 1,
@@ -137,11 +144,12 @@ const styles = StyleSheet.create({
     backgroundColor: "#347cdaff",
     display: "flex",
     flexDirection: "column",
+    flex: 1.3
   },
   rowOne:{
     display: "flex",
     flexDirection: 'row',
-    flex: 0.1,
+    flex: -0.1,
     justifyContent: "space-between",
     width: "94%",
     marginLeft: 9
@@ -150,7 +158,7 @@ const styles = StyleSheet.create({
     display: "flex",
     flexDirection: 'row',
      gap: 9,
-    flex: 0.18,
+    flex: 0.2,
     alignItems: "center",
     paddingHorizontal: 5
   },
@@ -158,40 +166,53 @@ const styles = StyleSheet.create({
     display: "flex",
     flexDirection: 'row',
     gap: 9,
-    flex: 0.18,
-    alignItems: "center",
-    paddingHorizontal: 5
-  },
-  rowFour:{
-    backgroundColor: "#cc3636ff",
-    textAlign: "left",
     flex: 0.1,
     alignItems: "center",
-    paddingHorizontal: 5
+    paddingHorizontal: 5,
+    marginTop: 4
+  },
+  rowFour:{
+    display: "flex",
+    flexDirection: "row",
+    textAlign: "left",
+    flex: 0.1,
+    paddingHorizontal: 5,
+    marginTop: 6,
+    marginLeft: 10
   },
   rowFive:{
-    backgroundColor: "#7fcc36ff",
     display: "flex",
     flexDirection: 'row',
-    gap: 3,
+    gap: 10,
     flexWrap: 'wrap',
     flex: 0.19,
     alignItems: "center",
     paddingHorizontal: 5,
+    marginLeft: 10
 
   },
   cicrle:{
     backgroundColor: "#e0eaffff",
-    width: 55,         
-    height: 55,          
+    width: 30,         
+    height: 50,          
     borderRadius: 20, 
     flex: 1,
     justifyContent: "center",
-    alignItems: "center"
+    alignItems: "center",
+    marginLeft: 10
+  },
+  SearchSect:{
+    backgroundColor: "#fdfdfdff",
+    marginRight: 29,
+    marginLeft: 10,
+    borderRadius: 10,
+    display: "flex",
+    flexDirection: "row",
   },
   destWords:{
     flex: 5,
-    justifyContent: "center"
+    justifyContent: "center",
+    
   },
   Icons:{
     color: "#1a4eadff"
@@ -200,6 +221,11 @@ const styles = StyleSheet.create({
   optionsBtns:{
     display: 'flex',
     flexDirection: 'row',
+    borderStyle: "solid",
+    borderColor: "#fff8f8ff",
+    borderWidth: 1,
+    borderRadius: 20,
+    padding: 5
   }
   
 })

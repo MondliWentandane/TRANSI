@@ -15,7 +15,6 @@ const ThemedText:React.FC<TextProps & {title?: boolean,style?: TextStyle | TextS
 export default ThemedText
 
 const styles = StyleSheet.create({
-    textS:{
-        
+    textS:{   
     }
 })

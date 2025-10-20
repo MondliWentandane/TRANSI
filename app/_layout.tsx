@@ -6,44 +6,48 @@ import { StatusBar } from 'expo-status-bar';
 import ThemedButton from '@/components/ThemedButton';
 import ThemedText from '@/components/ThemedText';
 import { UserProvider } from '@/contexts/UserContext';
+import { store } from '@/store';
+import { Provider } from 'react-redux';
 
 const RootLayout = () => {
   return (
-    <UserProvider>
-      <StatusBar style="auto" />
-      <Stack screenOptions={{headerStyle: { backgroundColor: "#58a6ffff" },
-        headerTintColor: "#58a6ffff", title: ""}} initialRouteName='Home'>
-        {/* Public routes - accessible without authentication */}
-        <Stack.Screen name="index" options={{ headerShown: false }} /> 
-        <Stack.Screen name="(auth)/login" options={{
-          headerRight: () => (
-            <ThemedButton style={styles.btnSt}>
-              <Link href="/signUp" style={styles.btnText}>
-                <ThemedText style={styles.btnText}>Sign Up</ThemedText>
-              </Link>
-            </ThemedButton>
-          ),
-        }} />
-        <Stack.Screen name="(auth)/signUp" options={{
-          headerRight: () => (
-            <ThemedButton style={styles.btnSt}>
-              <Link href="/login" style={styles.btnText}>
-                <ThemedText style={styles.btnText}>Login</ThemedText>
-              </Link>
-            </ThemedButton>
-          ),
-        }} />
+    <Provider store={store}>
+        <UserProvider>
+          <StatusBar style="auto" />
+          <Stack screenOptions={{headerStyle: { backgroundColor: "#58a6ffff" },
+            headerTintColor: "#58a6ffff", title: ""}} initialRouteName='Home'>
+            {/* Public routes - accessible without authentication */}
+            <Stack.Screen name="index" options={{ headerShown: false }} /> 
+            <Stack.Screen name="(auth)/login" options={{
+              headerRight: () => (
+                <ThemedButton style={styles.btnSt}>
+                  <Link href="/signUp" style={styles.btnText}>
+                    <ThemedText style={styles.btnText}>Sign Up</ThemedText>
+                  </Link>
+                </ThemedButton>
+              ),
+            }} />
+            <Stack.Screen name="(auth)/signUp" options={{
+              headerRight: () => (
+                <ThemedButton style={styles.btnSt}>
+                  <Link href="/login" style={styles.btnText}>
+                    <ThemedText style={styles.btnText}>Login</ThemedText>
+                  </Link>
+                </ThemedButton>
+              ),
+            }} />
 
-        {/* Protected routes - require authentication */}
-        <Stack.Screen 
-          name="(inside)/bookingPg" 
-          options={{ 
-            headerShown: false,
-            // This will now be protected by the layout
-          }} 
-        />
-      </Stack>
-    </UserProvider>    
+            {/* Protected routes - require authentication */}
+            <Stack.Screen 
+              name="(inside)/bookingPg" 
+              options={{ 
+                headerShown: false,
+                // This will now be protected by the layout
+              }} 
+            />
+          </Stack>
+        </UserProvider> 
+    </Provider>   
   );
 };
 

@@ -7,7 +7,8 @@ export default function InsideLayout() {
     <ProtectedRoute>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="bookingPg" />
-        {/* Add other protected screens here */}
+        <Stack.Screen name="available-rides" />
+        <Stack.Screen name="ride-tracking" />
       </Stack>
     </ProtectedRoute>
   );

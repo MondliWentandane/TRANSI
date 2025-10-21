@@ -8,6 +8,11 @@
     "scheme": "transi",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    
+    "extra": {
+      "googleMapsApiKey": "AIzaSyDNitt_Uk06MyarxQdVN8f9qQb8hP8k7o4"
+    },
+    
     "ios": {
       "supportsTablet": true,
       "config": {

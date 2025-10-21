@@ -1,31 +1,34 @@
-export interface Location{
-    id?: string;
-    name: string;
-    address: string;
-    latitude: number;
-    longitude: number;
+// types/ride.ts
+export interface Location {
+  id?: string;
+  name: string;
+  address: string;
+  latitude: number;
+  longitude: number;
 }
+
 export interface Coordinate {
   latitude: number;
   longitude: number;
 }
-//=== Here I was defining an object that will be used to get the details about the comming taxi
+
 export interface AvailableRide {
   id: string;
   driverId: string;
   driverName: string;
-  vehicleType: 'taxi';
+  vehicleType: 'taxi' | 'bus';
   vehicleNumber: string;
   capacity: number;
   availableSeats: number;
   currentLocation: Location;
   destination: Location;
   route: Coordinate[];
-  eta: number;
+  eta: number; // in minutes
   fare: number;
   rating: number;
   isShared: boolean;
 }
+
 export interface Ride {
   id: string;
   userId: string;
@@ -41,4 +44,17 @@ export interface Ride {
   estimatedArrival: number;
   startedAt?: string;
   completedAt?: string;
+}
+
+export interface RideRequest {
+  id: string;
+  passengerId: string;
+  passengerName: string;
+  pickupLocation: Location;
+  destination: Location;
+  fare: number;
+  distance: number;
+  requestedAt: string;
+  status: 'pending' | 'accepted' | 'rejected' | 'expired';
+  isOnRoute: boolean;
 }

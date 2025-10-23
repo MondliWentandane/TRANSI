@@ -21,13 +21,13 @@ const BookingPg = () => {
     searchQuery,
     setSearchQuery,
     suggestions,
-    nearbyCities,
+    nearbyPlaces,
     searchHistory,
     isSearching,
     showSuggestions,
     setShowSuggestions,
     handleSelectSuggestion,
-    handleSelectCity,
+    handleSelectPlace,
     handleSelectRecent,
   } = useLocationSearch();
 
@@ -74,6 +74,14 @@ const BookingPg = () => {
     router.push('/(inside)/available-rides');
   };
 
+  // ✅ ADDED: Handle when user presses enter/return on keyboard
+  const handleSearchSubmit = () => {
+    if (searchQuery.trim() && suggestions.length > 0) {
+      // Auto-select the first suggestion when user presses enter
+      handleSelectSuggestion(suggestions[0]);
+    }
+  };
+
   return (
     <ThemedView style={styles.container}>
       <ThemedButton onPress={handleLogout} style={styles.logoutBtn}>
@@ -105,6 +113,8 @@ const BookingPg = () => {
               value={searchQuery}
               onChangeText={setSearchQuery}
               onFocus={() => setShowSuggestions(true)}
+              onSubmitEditing={handleSearchSubmit} // ✅ ADDED: Handle enter key press
+              returnKeyType="search"
             />
             {isSearching && (
               <ActivityIndicator size="small" color="#3045bdff" style={styles.loadingIndicator} />
@@ -138,7 +148,7 @@ const BookingPg = () => {
               ))}
               {suggestions.length === 0 && !isSearching && (
                 <ThemedText style={styles.noResultsText}>
-                  No results found
+                  No results found for "{searchQuery}"
                 </ThemedText>
               )}
             </ScrollView>
@@ -174,7 +184,7 @@ const BookingPg = () => {
           </View>
         )}
 
-        {/* Selected Destination Display */}
+        {/* Selected Destination Display - Shows immediately when destination is selected */}
         {destination ? (
           <ThemedView style={styles.selectedDestination}>
             <ThemedView style={styles.cicrle}>
@@ -203,27 +213,36 @@ const BookingPg = () => {
           </ThemedView>
         )}
 
-        {/* Nearby Cities Suggestions */}
+        {/* ✅ CHANGED: Suggested Destinations (based on user's current location) */}
         <ThemedView style={styles.rowFour}>
-          <ThemedText style={[{fontSize: 22, marginTop: 3}]}>Nearby Cities</ThemedText>
+          <ThemedText style={[{fontSize: 22, marginTop: 3}]}>Suggested Destinations</ThemedText>
         </ThemedView>
         <ThemedView style={styles.horizontalLine} />
         <ThemedView style={styles.rowFive}>
-          {nearbyCities.map((city, index) => (
-            <Pressable 
-              key={city.address} 
-              style={[
-                styles.optionsBtns,
-                index % 2 !== 0 && { marginLeft: 10 }
-              ]}
-              onPress={() => handleSelectCity(city)}
-            >
-              <Ionicons name='location' size={26} color={"#ebf3fcff"}/>
-              <ThemedText style={{fontSize: 16}} numberOfLines={1}>
-                {city.name}
+          {nearbyPlaces.length > 0 ? (
+            nearbyPlaces.map((place, index) => (
+              <Pressable 
+                key={place.address} 
+                style={[
+                  styles.optionsBtns,
+                  index % 2 !== 0 && { marginLeft: 10 }
+                ]}
+                onPress={() => handleSelectPlace(place)}
+              >
+                <Ionicons name='location' size={26} color={"#ebf3fcff"}/>
+                <ThemedText style={{fontSize: 14}} numberOfLines={1}>
+                  {place.name}
+                </ThemedText>
+              </Pressable>
+            ))
+          ) : (
+            <ThemedView style={styles.loadingPlaces}>
+              <ActivityIndicator size="small" color="#3045bdff" />
+              <ThemedText style={styles.loadingPlacesText}>
+                Loading nearby places...
               </ThemedText>
-            </Pressable>
-          ))}
+            </ThemedView>
+          )}
         </ThemedView>
       </ThemedView>
     </ThemedView>
@@ -243,8 +262,10 @@ const styles = StyleSheet.create({
   horizontalLine: {
     backgroundColor: '#E0E0E0', 
     width: '100%',
-    height: 1,
-    marginVertical: 10,
+    textAlign: "left",
+    flex: 0.01,
+    paddingVertical: "-1%",
+    marginBottom: "3%",
     marginLeft: 12
   },
   logoutBtn: {
@@ -271,46 +292,59 @@ const styles = StyleSheet.create({
     backgroundColor: "#347cdaff",
     display: "flex",
     flexDirection: "column",
-    flex: 1.3,
-    paddingHorizontal: 10,
+    flex: 1.3
   },
-  rowOne: {
+  rowOne:{
     display: "flex",
     flexDirection: 'row',
+    flex: -0.1,
     justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 15,
+    width: "94%",
+    marginLeft: 9
   },
-  rowTwo: {
-    marginBottom: 10,
-    position: 'relative',
-    zIndex: 1000,
-  },
-  rowThree: {
+  rowTwo:{
     display: "flex",
     flexDirection: 'row',
+    gap: 9,
+    flex: 0.2,
     alignItems: "center",
-    marginBottom: 15,
+    paddingHorizontal: 5
   },
-  rowFour: {
-    marginBottom: 10,
-  },
-  rowFive: {
+  rowThree:{
     display: "flex",
     flexDirection: 'row',
+    gap: 9,
+    flex: 0.1,
+    alignItems: "center",
+    paddingHorizontal: 5,
+    marginTop: 4
+  },
+  rowFour:{
+    display: "flex",
+    flexDirection: "row",
+    textAlign: "left",
+    flex: 0.1,
+    paddingHorizontal: 5,
+    marginTop: 6,
+    marginLeft: 10
+  },
+  rowFive:{
+    display: "flex",
+    flexDirection: 'row',
+    gap: 3,
     flexWrap: 'wrap',
-    gap: 10,
-    marginBottom: 10,
+    flex: 0.19,
+    alignItems: "center",
+    paddingHorizontal: 5,
+    marginLeft: 10
   },
   SearchSect: {
     backgroundColor: "#fdfdfdff",
+    marginRight: 29,
+    marginLeft: 10,
     borderRadius: 10,
     display: "flex",
     flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    position: 'relative',
   },
   searchIcon: {
     alignSelf: "center",
@@ -385,20 +419,24 @@ const styles = StyleSheet.create({
     display: "flex",
     flexDirection: 'row',
     alignItems: "center",
-    marginBottom: 15,
+    marginBottom: 5,
     backgroundColor: '#e8f4ff',
     padding: 10,
     borderRadius: 10,
     flexWrap: 'wrap',
+    width: "95%",
+    flex: 0.25,
+    marginLeft: 10
   },
   cicrle: {
     backgroundColor: "#e0eaffff",
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+    width: 20,         
+    height: 50,          
+    borderRadius: 20, 
+    flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 10,
+    marginLeft: 10,
   },
   destWords: {
     flex: 1,
@@ -429,5 +467,17 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: '45%',
     maxWidth: '48%',
+  },
+  loadingPlaces: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 10,
+    width: '100%',
+  },
+  loadingPlacesText: {
+    marginLeft: 8,
+    fontSize: 14,
+    color: '#666',
   }
 })

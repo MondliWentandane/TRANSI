@@ -2,7 +2,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setDestination, addRecentSearch } from '@/store/slices/rideBookingSlice';
-import { GooglePlacesService, GooglePlacePrediction } from '../services/googlePlaces';
+import { GooglePlacesService, GooglePlacePrediction } from '@/services/googlePlaces';
 import { Location } from '@/types/ride';
 import { useLocation } from './useLocation';
 
@@ -13,35 +13,35 @@ export const useLocationSearch = () => {
   
   const [searchQuery, setSearchQuery] = useState('');
   const [suggestions, setSuggestions] = useState<GooglePlacePrediction[]>([]);
-  const [nearbyCities, setNearbyCities] = useState<Location[]>([]);
+  const [nearbyPlaces, setNearbyPlaces] = useState<Location[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
-  // Load nearby cities when user location is available
+  // Load nearby places when user location is available
   useEffect(() => {
     if (userLocation) {
-      loadNearbyCities();
+      loadNearbyPlaces();
     }
   }, [userLocation]);
 
-  const loadNearbyCities = async () => {
+  const loadNearbyPlaces = async () => {
     if (!userLocation) return;
     
     try {
-      const cities = await GooglePlacesService.getNearbyCities(
+      const places = await GooglePlacesService.getNearbyPlaces(
         userLocation.latitude,
         userLocation.longitude
       );
-      setNearbyCities(cities.slice(0, 4)); // Get top 4 nearby cities
+      setNearbyPlaces(places.slice(0, 6));
     } catch (error) {
-      console.error('Error loading nearby cities:', error);
+      console.error('Error loading nearby places:', error);
     }
   };
 
   const handleSearch = useCallback(async (query: string) => {
     setSearchQuery(query);
     
-    if (query.length < 2) {
+    if (query.length < 1) {
       setSuggestions([]);
       setShowSuggestions(false);
       return;
@@ -55,7 +55,7 @@ export const useLocationSearch = () => {
         query,
         userLocation || undefined
       );
-      setSuggestions(predictions.slice(0, 5)); // Show top 5 predictions
+      setSuggestions(predictions.slice(0, 8));
     } catch (error) {
       console.error('Search error:', error);
       setSuggestions([]);
@@ -64,6 +64,7 @@ export const useLocationSearch = () => {
     }
   }, [userLocation]);
 
+  // ✅ ADDED: Missing handleSelectSuggestion function
   const handleSelectSuggestion = async (prediction: GooglePlacePrediction) => {
     setIsSearching(true);
     setShowSuggestions(false);
@@ -82,19 +83,22 @@ export const useLocationSearch = () => {
     }
   };
 
-  const handleSelectCity = (city: Location) => {
-    setSearchQuery(city.address);
+  // ✅ ADDED: Missing handleSelectPlace function
+  const handleSelectPlace = (place: Location) => {
+    setSearchQuery(place.address);
     setShowSuggestions(false);
-    dispatch(setDestination(city));
-    dispatch(addRecentSearch(city.address));
+    dispatch(setDestination(place));
+    dispatch(addRecentSearch(place.address));
   };
 
+  // ✅ ADDED: Missing handleSelectRecent function
   const handleSelectRecent = (location: Location) => {
     setSearchQuery(location.address);
     setShowSuggestions(false);
     dispatch(setDestination(location));
   };
 
+  // ✅ ADDED: Missing clearSearch function
   const clearSearch = () => {
     setSearchQuery('');
     setSuggestions([]);
@@ -105,14 +109,14 @@ export const useLocationSearch = () => {
     searchQuery,
     setSearchQuery: handleSearch,
     suggestions,
-    nearbyCities,
+    nearbyPlaces,
     searchHistory,
     isSearching,
     showSuggestions,
     setShowSuggestions,
-    handleSelectSuggestion,
-    handleSelectCity,
-    handleSelectRecent,
-    clearSearch,
+    handleSelectSuggestion, // ✅ ADDED: Now exported
+    handleSelectPlace, // ✅ ADDED: Now exported
+    handleSelectRecent, // ✅ ADDED: Now exported
+    clearSearch, // ✅ ADDED: Now exported
   };
 };

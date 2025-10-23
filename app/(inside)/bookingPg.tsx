@@ -11,6 +11,7 @@ import { useAppSelector } from '@/store/hooks';
 import GoogleMapComponent from '@/features/map/components/GoogleMapComponent';
 import ThemedTextInput from '@/components/ThemedTextInput'
 import { useLocationSearch } from '@/hooks/useLocationSearch';
+import { Location } from '@/types/ride';
 
 const BookingPg = () => {
   const { logOut } = useUser();
@@ -21,7 +22,7 @@ const BookingPg = () => {
     searchQuery,
     setSearchQuery,
     suggestions,
-    nearbyPlaces,
+    provinceDestinations,
     searchHistory,
     isSearching,
     showSuggestions,
@@ -29,14 +30,12 @@ const BookingPg = () => {
     handleSelectSuggestion,
     handleSelectPlace,
     handleSelectRecent,
+    loadingDestinations,
   } = useLocationSearch();
 
-  // ✅ ADDED: Navigate to available rides when destination is set
   useEffect(() => {
     if (destination) {
       console.log('Destination set:', destination);
-      // You can auto-navigate or show a button to proceed
-      // For now, we'll just log it. You can add auto-navigation later if needed
     }
   }, [destination]);
 
@@ -65,7 +64,6 @@ const BookingPg = () => {
     console.log('Map region changed:', region);
   };
 
-  // ✅ ADDED: Navigate to available rides page
   const handleFindRides = () => {
     if (!destination) {
       Alert.alert('Select Destination', 'Please select a destination first');
@@ -74,10 +72,8 @@ const BookingPg = () => {
     router.push('/(inside)/available-rides');
   };
 
-  // ✅ ADDED: Handle when user presses enter/return on keyboard
   const handleSearchSubmit = () => {
     if (searchQuery.trim() && suggestions.length > 0) {
-      // Auto-select the first suggestion when user presses enter
       handleSelectSuggestion(suggestions[0]);
     }
   };
@@ -113,7 +109,7 @@ const BookingPg = () => {
               value={searchQuery}
               onChangeText={setSearchQuery}
               onFocus={() => setShowSuggestions(true)}
-              onSubmitEditing={handleSearchSubmit} // ✅ ADDED: Handle enter key press
+              onSubmitEditing={handleSearchSubmit}
               returnKeyType="search"
             />
             {isSearching && (
@@ -184,7 +180,7 @@ const BookingPg = () => {
           </View>
         )}
 
-        {/* Selected Destination Display - Shows immediately when destination is selected */}
+        {/* Selected Destination Display */}
         {destination ? (
           <ThemedView style={styles.selectedDestination}>
             <ThemedView style={styles.cicrle}>
@@ -195,13 +191,11 @@ const BookingPg = () => {
               <ThemedText style={[{fontSize: 14, marginTop: 1}]}>{destination.address}</ThemedText>
             </ThemedView>
             
-            {/* ✅ ADDED: Find Rides Button */}
             <ThemedButton onPress={handleFindRides} style={styles.findRidesButton}>
               <ThemedText style={styles.findRidesText}>Find Rides</ThemedText>
             </ThemedButton>
           </ThemedView>
         ) : (
-          /* Original Last Destination Section - Only show when no destination is selected */
           <ThemedView style={styles.rowThree}>
             <ThemedView style={styles.cicrle}>
               <Ionicons name='location-sharp' size={31} color="#3045bdff"/>
@@ -213,33 +207,39 @@ const BookingPg = () => {
           </ThemedView>
         )}
 
-        {/* ✅ CHANGED: Suggested Destinations (based on user's current location) */}
+        {/* Suggested Destinations - Province-specific cities and popular places */}
         <ThemedView style={styles.rowFour}>
           <ThemedText style={[{fontSize: 22, marginTop: 3}]}>Suggested Destinations</ThemedText>
         </ThemedView>
         <ThemedView style={styles.horizontalLine} />
         <ThemedView style={styles.rowFive}>
-          {nearbyPlaces.length > 0 ? (
-            nearbyPlaces.map((place, index) => (
+          {loadingDestinations ? (
+            <ThemedView style={styles.loadingPlaces}>
+              <ActivityIndicator size="small" color="#3045bdff" />
+              <ThemedText style={styles.loadingPlacesText}>
+                Loading destinations in your province...
+              </ThemedText>
+            </ThemedView>
+          ) : provinceDestinations.length > 0 ? (
+            provinceDestinations.map((destination: Location, index: number) => (
               <Pressable 
-                key={place.address} 
+                key={destination.address} 
                 style={[
                   styles.optionsBtns,
                   index % 2 !== 0 && { marginLeft: 10 }
                 ]}
-                onPress={() => handleSelectPlace(place)}
+                onPress={() => handleSelectPlace(destination)}
               >
                 <Ionicons name='location' size={26} color={"#ebf3fcff"}/>
                 <ThemedText style={{fontSize: 14}} numberOfLines={1}>
-                  {place.name}
+                  {destination.name}
                 </ThemedText>
               </Pressable>
             ))
           ) : (
             <ThemedView style={styles.loadingPlaces}>
-              <ActivityIndicator size="small" color="#3045bdff" />
               <ThemedText style={styles.loadingPlacesText}>
-                Loading nearby places...
+                No destinations available in your area
               </ThemedText>
             </ThemedView>
           )}

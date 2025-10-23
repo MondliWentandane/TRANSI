@@ -1,4 +1,3 @@
-// app/(inside)/ride-tracking.tsx
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View, ScrollView, Pressable, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -10,7 +9,6 @@ import ThemedButton from '@/components/ThemedButton';
 import { Ionicons } from '@expo/vector-icons';
 import GoogleMapComponent from '@/features/map/components/GoogleMapComponent';
 
-// ✅ ADDED: Define proper type for Ionicons names
 type IoniconsName = keyof typeof Ionicons.glyphMap;
 
 const RideTracking = () => {
@@ -22,11 +20,9 @@ const RideTracking = () => {
   const [timeElapsed, setTimeElapsed] = useState(0);
 
   useEffect(() => {
-    // Simulate ride tracking
     const timer = setInterval(() => {
       setTimeElapsed(prev => prev + 1);
-      
-      // Simulate status updates
+
       if (timeElapsed === 10) {
         dispatch(updateRideStatus('driver_en_route'));
         dispatch(updateETA(5));
@@ -64,7 +60,6 @@ const RideTracking = () => {
     ]);
   };
 
-  // ✅ FIXED: Use proper Ionicons names
   const getStatusConfig = (status: string) => {
     const configs = {
       searching: { icon: 'search-outline' as IoniconsName, color: '#FFA500', text: 'Finding a driver...' },
@@ -81,16 +76,14 @@ const RideTracking = () => {
 
   return (
     <ThemedView style={styles.container}>
-      {/* Map */}
       <View style={styles.mapContainer}>
-        <GoogleMapComponent 
+        <GoogleMapComponent
           style={styles.map}
           showUserLocation={true}
           showsMyLocationButton={true}
         />
       </View>
 
-      {/* Ride Info Card */}
       <View style={styles.rideCard}>
         {/* Status Header */}
         <View style={styles.statusHeader}>
@@ -122,7 +115,7 @@ const RideTracking = () => {
           </View>
         )}
 
-        {/* Ride Details */}
+        
         <View style={styles.rideDetails}>
           <View style={styles.detailRow}>
             <Ionicons name="location-outline" size={20} color="#666" />
@@ -144,7 +137,7 @@ const RideTracking = () => {
           </View>
         </View>
 
-        {/* Action Buttons */}
+        
         <View style={styles.actionButtons}>
           <Pressable style={styles.actionButton} onPress={handleContactDriver}>
             <Ionicons name="call-outline" size={20} color="#3045bdff" />

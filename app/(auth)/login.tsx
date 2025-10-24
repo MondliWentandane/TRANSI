@@ -13,41 +13,50 @@ const login = () => {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const { login, user, loading } = useUser();
+    const [isLoggingIn, setIsLoggingIn] = useState(false);
 
-    // ✅ NEW: Redirect if already logged in
+    // ✅ UPDATED: Redirect based on user role
     useEffect(() => {
-        if (user && !loading) {
-        router.replace('/(inside)/bookingPg');
+        if (user && !loading && !isLoggingIn) {
+            console.log('User after login:', user); // Debug log
+            if (user.role === 'driver' && user.isDriverApproved) {
+                console.log('Redirecting to driver dashboard');
+                router.replace('/(driver)/dashboard');
+            } else {
+                console.log('Redirecting to passenger booking');
+                router.replace('/(inside)/bookingPg');
+            }
         }
-    }, [user, loading]);
+    }, [user, loading, isLoggingIn]);
     
     const handleLogin = async() =>{
-       try {
-                try {
-                    await account.deleteSession('current');
-                } catch{
-                    
-                }
+        if (isLoggingIn) return;
+        
+        setIsLoggingIn(true);
+        try {
+            try {
+                await account.deleteSession('current');
+            } catch{
+                // Ignore error if no session exists
+            }
 
             await login(email, password);
-            //=== Bellow I am clearing the fields of the user inputs
+            
+            // Clear fields
             setEmail("");
             setPassword("");
-            //=== Now I am alerting the user that they are succesfully logged in
-            Alert.alert(
-                "Success",
-                "Successfully Logged In",
-                [{
-                    text: "OK",
-                    onPress: () => router.replace('/(inside)/bookingPg')
-                }]
-            );
+
+            // ✅ REMOVED: Don't show alert that interferes with redirect
+            // The useEffect will handle the redirect automatically
+            
         } catch (error: any) {
             console.log('Login error:', error);
             Alert.alert("Login Failed",
                         "Please check your credentials and try again",
                         [{ text: "OK"}]
             );
+        } finally {
+            setIsLoggingIn(false);
         }
     };
 
@@ -76,26 +85,42 @@ const login = () => {
                                                  placeholder="Enter email address"
                                                  keyboardType='email-address'
                                                  onChangeText={setEmail}
-                                                 value={email}/>
+                                                 value={email}
+                                                 editable={!isLoggingIn}/>
                                 <ThemedText style={[styles.labelS,{marginTop:"3%"}]}>Password</ThemedText>
                                 <ThemedTextInput style={[styles.inputFields,{ marginTop: 3,}]}
                                                  placeholder="Enter password"
                                                  secureTextEntry
                                                  onChangeText={setPassword}
-                                                 value={password}/>
+                                                 value={password}
+                                                 editable={!isLoggingIn}/>
                                 <Link href="/(auth)/signUp">
                                     <ThemedText>Forgot Password</ThemedText>
                                 </Link>
-                                <ThemedButton onPress={handleLogin} style={styles.loginBnt}>
-                                    <ThemedText style={{fontSize: 20, color: "#f7fdffff"}}>Log In</ThemedText>
+                                <ThemedButton 
+                                    onPress={handleLogin} 
+                                    style={[styles.loginBnt, isLoggingIn && styles.btnDisabled]}
+                                    disabled={isLoggingIn}
+                                >
+                                    <ThemedText style={{fontSize: 20, color: "#f7fdffff"}}>
+                                        {isLoggingIn ? 'Logging In...' : 'Log In'}
+                                    </ThemedText>
                                 </ThemedButton>
                                 <ThemedText style={{alignSelf: "center"}}>Or continue with</ThemedText>
                                 <View style={styles.btnsAll}>
-                                    <ThemedButton onPress={handleLogin} style={styles.btns}>
-                                    <ThemedText style={{fontSize: 18, color: "#f7fdffff"}}>Google</ThemedText>
+                                    <ThemedButton 
+                                        onPress={handleLogin} 
+                                        style={[styles.btns, isLoggingIn && styles.btnDisabled]}
+                                        disabled={isLoggingIn}
+                                    >
+                                        <ThemedText style={{fontSize: 18, color: "#f7fdffff"}}>Google</ThemedText>
                                    </ThemedButton>
-                                   <ThemedButton onPress={handleLogin} style={styles.btns}>
-                                    <ThemedText style={{fontSize: 18, color: "#f7fdffff"}}>FaceBook</ThemedText>
+                                   <ThemedButton 
+                                        onPress={handleLogin} 
+                                        style={[styles.btns, isLoggingIn && styles.btnDisabled]}
+                                        disabled={isLoggingIn}
+                                    >
+                                        <ThemedText style={{fontSize: 18, color: "#f7fdffff"}}>FaceBook</ThemedText>
                                    </ThemedButton>
                                 </View>
                             </View>
@@ -154,6 +179,9 @@ const styles= StyleSheet.create({
        width: "70%",
        alignSelf: "center",
        alignItems: "center",    
+    },
+    btnDisabled: {
+        opacity: 0.5,
     },
     logoSt:{
         width: "100%",

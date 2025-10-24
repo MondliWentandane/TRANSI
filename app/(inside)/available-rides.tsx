@@ -1,4 +1,5 @@
 // app/(inside)/available-rides.tsx
+// app/(inside)/available-rides.tsx
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View, ScrollView, Pressable, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -8,6 +9,7 @@ import ThemedView from '@/components/ThemedView';
 import ThemedText from '@/components/ThemedText';
 import ThemedButton from '@/components/ThemedButton';
 import { Ionicons } from '@expo/vector-icons';
+import { AvailableRide } from '@/types/ride';
 
 const AvailableRides = () => {
   const router = useRouter();
@@ -22,7 +24,8 @@ const AvailableRides = () => {
     dispatch(filterRidesByType(selectedType));
   }, [selectedType]);
 
-  const handleSelectRide = (ride: any) => {
+  // ✅ FIXED: Add proper typing to the ride parameter
+  const handleSelectRide = (ride: AvailableRide) => {
     dispatch(setSelectedRide(ride));
   };
 
@@ -112,7 +115,7 @@ const AvailableRides = () => {
             </ThemedText>
           </View>
         ) : (
-          filteredRides.map((ride) => (
+          filteredRides.map((ride: AvailableRide) => ( // ✅ FIXED: Add typing here too
             <Pressable
               key={ride.id}
               style={[
@@ -189,6 +192,8 @@ const AvailableRides = () => {
     </ThemedView>
   );
 };
+
+// ... rest of your styles remain the same
 
 const styles = StyleSheet.create({
   container: {

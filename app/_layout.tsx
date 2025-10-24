@@ -12,41 +12,47 @@ import { Provider } from 'react-redux';
 const RootLayout = () => {
   return (
     <Provider store={store}>
-        <UserProvider>
-          <StatusBar style="auto" />
-          <Stack screenOptions={{headerStyle: { backgroundColor: "#58a6ffff" },
-            headerTintColor: "#58a6ffff", title: ""}} initialRouteName='Home'>
-            {/* Public routes - accessible without authentication */}
-            <Stack.Screen name="index" options={{ headerShown: false }} /> 
-            <Stack.Screen name="(auth)/login" options={{
-              headerRight: () => (
-                <ThemedButton style={styles.btnSt}>
-                  <Link href="/signUp" style={styles.btnText}>
-                    <ThemedText style={styles.btnText}>Sign Up</ThemedText>
-                  </Link>
-                </ThemedButton>
-              ),
-            }} />
-            <Stack.Screen name="(auth)/signUp" options={{
-              headerRight: () => (
-                <ThemedButton style={styles.btnSt}>
-                  <Link href="/login" style={styles.btnText}>
-                    <ThemedText style={styles.btnText}>Login</ThemedText>
-                  </Link>
-                </ThemedButton>
-              ),
-            }} />
+      <UserProvider>
+        <StatusBar style="auto" />
+        <Stack screenOptions={{
+          headerStyle: { backgroundColor: "#58a6ffff" },
+          headerTintColor: "#58a6ffff", 
+          title: ""
+        }} initialRouteName='Home'>
+          {/* Public routes - accessible without authentication */}
+          <Stack.Screen name="Home" options={{ headerShown: false }} /> 
+          <Stack.Screen name="(auth)/login" options={{
+            headerRight: () => (
+              <ThemedButton style={styles.btnSt}>
+                <Link href="/(auth)/signUp" style={styles.btnText}>
+                  <ThemedText style={styles.btnText}>Sign Up</ThemedText>
+                </Link>
+              </ThemedButton>
+            ),
+          }} />
+          <Stack.Screen name="(auth)/signUp" options={{
+            headerRight: () => (
+              <ThemedButton style={styles.btnSt}>
+                <Link href="/(auth)/login" style={styles.btnText}>
+                  <ThemedText style={styles.btnText}>Login</ThemedText>
+                </Link>
+              </ThemedButton>
+            ),
+          }} />
 
-            {/* Protected routes - require authentication */}
-            <Stack.Screen 
-              name="(inside)/bookingPg" 
-              options={{ 
-                headerShown: false,
-                // This will now be protected by the layout
-              }} 
-            />
-          </Stack>
-        </UserProvider> 
+          {/* Protected routes - require authentication */}
+          <Stack.Screen 
+            name="(inside)/bookingPg" 
+            options={{ headerShown: false }}
+          />
+          
+          {/* ✅ NEW: Driver routes */}
+          <Stack.Screen 
+            name="(driver)/dashboard" 
+            options={{ headerShown: false }}
+          />
+        </Stack>
+      </UserProvider> 
     </Provider>   
   );
 };

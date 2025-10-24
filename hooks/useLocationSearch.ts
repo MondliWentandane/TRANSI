@@ -99,6 +99,8 @@ export const useLocationSearch = () => {
     setSearchQuery(location.address);
     setShowSuggestions(false);
     dispatch(setDestination(location));
+    // ✅ ADDED: This line to track the recent search properly
+    dispatch(addRecentSearch(location.address));
   };
 
   const clearSearch = () => {

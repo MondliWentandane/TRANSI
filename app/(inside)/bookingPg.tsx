@@ -14,7 +14,7 @@ import { useLocationSearch } from '@/hooks/useLocationSearch';
 import { Location } from '@/types/ride';
 
 const BookingPg = () => {
-  const { logOut } = useUser();
+  const { logOut, user, switchRole } = useUser(); // ✅ ADDED: user and switchRole
   const router = useRouter();
   const { destination } = useAppSelector(state => state.rideBooking);
   
@@ -78,11 +78,28 @@ const BookingPg = () => {
     }
   };
 
+  // ✅ ADDED: Handle switch to driver mode
+  const handleSwitchToDriver = () => {
+    switchRole('driver');
+    router.replace('/(driver)/dashboard');
+  };
+
   return (
     <ThemedView style={styles.container}>
       <ThemedButton onPress={handleLogout} style={styles.logoutBtn}>
         <ThemedText style={styles.logoutText}>Logout</ThemedText>
       </ThemedButton>
+      
+      {/* ✅ ADDED: Driver Mode Button */}
+      {user?.role === 'passenger' && user?.isDriverApproved && (
+        <ThemedButton 
+          onPress={handleSwitchToDriver}
+          style={styles.driverModeButton}
+        >
+          <Ionicons name="car-sport" size={20} color="#fff" />
+          <ThemedText style={styles.driverModeText}>Driver Mode</ThemedText>
+        </ThemedButton>
+      )}
       
       <GoogleMapComponent 
         style={styles.mapContainer}
@@ -277,6 +294,26 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     width: "20%",
     backgroundColor: '#ff4444',
+  },
+  // ✅ ADDED: Driver mode button styles
+  driverModeButton: {
+    position: 'absolute',
+    top: 50,
+    left: 20,
+    zIndex: 1000,
+    marginTop: 0,
+    borderRadius: 8,
+    paddingHorizontal: 15,
+    paddingVertical: 10,
+    backgroundColor: '#28a745',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  driverModeText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '600',
   },
   logoutText: {
     color: '#fff',

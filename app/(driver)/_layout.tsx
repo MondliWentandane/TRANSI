@@ -10,7 +10,6 @@ export default function DriverLayout() {
   const router = useRouter();
 
   useEffect(() => {
-    // Redirect if user is not a driver or not approved
     if (user && (user.role !== 'driver' || !user.isDriverApproved)) {
       router.replace('/(inside)/bookingPg');
     }

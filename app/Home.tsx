@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import { Text, StyleSheet, View, ImageBackground, ActivityIndicator } from 'react-native'
 import Logo from '@/components/Logo'
 import BGimg from '../assets/img/road.png'
@@ -10,17 +10,54 @@ import ThemedText from '@/components/ThemedText'
 export default function Home() {
   const { user, loading } = useUser();
 
+  // ✅ NEW: Auto-redirect logged-in users based on role
+  useEffect(() => {
+    if (user && !loading) {
+      if (user.role === 'driver' && user.isDriverApproved) {
+        router.replace('/(driver)/dashboard');
+      } else {
+        router.replace('/(inside)/bookingPg');
+      }
+    }
+  }, [user, loading]);
+
   const handleBookRide = () => {
     //=== If still loading, don't do anything
     if (loading) return;
     
     if (user) {
-      //==== User is logged in - go directly to booking
-      router.push('/(inside)/bookingPg');
+      //==== User is logged in - redirect based on role
+      if (user.role === 'driver' && user.isDriverApproved) {
+        router.push('/(driver)/dashboard');
+      } else {
+        router.push('/(inside)/bookingPg');
+      }
     } else {
       //===== User is not logged in - go to login
       router.push('/(auth)/login');
     }
+  };
+
+  const getButtonText = () => {
+    if (!user) return 'Book Transi';
+    if (user.role === 'driver' && user.isDriverApproved) return 'Go to Dashboard';
+    return 'Book Ride';
+  };
+
+  const getWelcomeMessage = () => {
+    if (!user) return 'Welcome to Transi App';
+    if (user.role === 'driver' && user.isDriverApproved) return `Welcome back, ${user.name}!`;
+    return `Welcome back, ${user.name}!`;
+  };
+
+  const getSubtitle = () => {
+    if (!user) {
+      return 'We\'re here to make your daily travel faster, safer, and more convenient — giving you back the time that matters.';
+    }
+    if (user.role === 'driver' && user.isDriverApproved) {
+      return 'Ready to start accepting rides and earning? Manage your routes and passengers from your dashboard.';
+    }
+    return 'Ready to book your next ride? Find available drivers and get to your destination safely.';
   };
 
   if (loading) {
@@ -46,23 +83,37 @@ export default function Home() {
     <View style={styles.container}>
       <ImageBackground source={BGimg} style={styles.topSection}>
         <Logo style={styles.logoSt} />
-        <View style={{}}>
-        <Text style={{fontSize:30, color:"rgba(190, 21, 190, 0.2)", textAlign: "center"}}>Welcome to Transi App</Text>
-        <Text style={{fontSize:20, color:"#e3e3", textAlign: "center"}}>We’re here to make your daily travel faster, 
-                safer, and more convenient — giving you 
-                back the time that matters.</Text>
+        <View style={styles.welcomeContainer}>
+          <Text style={styles.welcomeTitle}>
+            {getWelcomeMessage()}
+          </Text>
+          <Text style={styles.welcomeSubtitle}>
+            {getSubtitle()}
+          </Text>
         </View>
       </ImageBackground>
 
       <View style={styles.bottomSection}>
         <ThemedButton onPress={handleBookRide} style={styles.btnB}>
           <ThemedText style={styles.btnText}>
-            {user ? 'Book Ride' : 'Book Transi'}
+            {getButtonText()}
           </ThemedText>
         </ThemedButton>
+        
+        {/* ✅ Show logout option for logged-in users */}
+        {user && (
+          <ThemedButton 
+            onPress={() => router.push('/(auth)/login')} 
+            style={styles.secondaryBtn}
+          >
+            <ThemedText style={styles.secondaryBtnText}>
+              Switch Account
+            </ThemedText>
+          </ThemedButton>
+        )}
       </View>
     </View>
-    )
+  )
 }
 
 const styles = StyleSheet.create({
@@ -74,6 +125,22 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
         marginTop: 20,
+    },
+    welcomeContainer: {
+      paddingHorizontal: 20,
+    },
+    welcomeTitle: {
+      fontSize: 30, 
+      color: "rgba(190, 21, 190, 0.2)", 
+      textAlign: "center",
+      marginBottom: 15,
+      fontWeight: 'bold',
+    },
+    welcomeSubtitle: {
+      fontSize: 18, 
+      color: "#e3e3e3", 
+      textAlign: "center",
+      lineHeight: 24,
     },
     btnText: {
         fontSize: 30,
@@ -93,13 +160,16 @@ const styles = StyleSheet.create({
         display: "flex",
         flexDirection: "column",
         gap: 150,
-        alignContent:"center", textAlign: "center"
+        alignContent:"center", 
+        textAlign: "center",
+        justifyContent: 'center',
     },
     bottomSection: {
         flex: 1, 
         backgroundColor: "#58a6ffff",
         justifyContent: "center",
-        alignItems: "center"
+        alignItems: "center",
+        gap: 15,
     },
     logoSt:{
         width: "100%",
@@ -114,8 +184,20 @@ const styles = StyleSheet.create({
         height: 60,
         textAlign: "center",
         lineHeight: 35,
-        fontSize: 30,
+    },
+    secondaryBtn: {
+        padding: 10,
+        backgroundColor: 'transparent',
+        borderWidth: 2,
+        borderColor: '#E3E3E3',
+        borderRadius: 25,
+        width: 200,
+        height: 50,
+    },
+    secondaryBtnText: {
+        fontSize: 18,
         color: "#E3E3E3",
         fontWeight: "bold",
+        textAlign: "center",
     }
 })

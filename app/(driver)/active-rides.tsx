@@ -8,11 +8,65 @@ import ThemedText from '@/components/ThemedText';
 import ThemedButton from '@/components/ThemedButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useUser } from '@/hooks/useUser';
+import { updateAvailableSeats } from '@/store/slices/driverRouteSlice';
+import GoogleMapComponent from '@/features/map/components/GoogleMapComponent';
+import MapView, { Marker, Polyline } from 'react-native-maps';
+import { useLocation } from '@/hooks/useLocation';
 
 const ActiveRides = () => {
   const router = useRouter();
   const { user } = useUser();
-  const { plannedRoute, stops, isRouteActive, availableSeats, vehicleCapacity } = useAppSelector(state => state.driverRoute);
+  const dispatch = useAppDispatch();
+  const { location: userLocation, refreshLocation } = useLocation();
+  
+  const { 
+    plannedRoute, 
+    stops, 
+    isRouteActive, 
+    availableSeats, 
+    vehicleCapacity,
+    finalDestination 
+  } = useAppSelector(state => state.driverRoute);
+
+  const [mapRegion, setMapRegion] = useState<any>(null);
+
+  // Calculate current passengers based on available seats
+  const currentPassengers = vehicleCapacity - availableSeats;
+
+  // Update map region when route is active
+  useEffect(() => {
+    if (isRouteActive && plannedRoute.length > 0 && userLocation) {
+      const coordinates = plannedRoute;
+      const latitudes = coordinates.map(coord => coord.latitude);
+      const longitudes = coordinates.map(coord => coord.longitude);
+      
+      const minLat = Math.min(...latitudes);
+      const maxLat = Math.max(...latitudes);
+      const minLng = Math.min(...longitudes);
+      const maxLng = Math.max(...longitudes);
+
+      const region = {
+        latitude: (minLat + maxLat) / 2,
+        longitude: (minLng + maxLng) / 2,
+        latitudeDelta: Math.max((maxLat - minLat) * 1.5, 0.05),
+        longitudeDelta: Math.max((maxLng - minLng) * 1.5, 0.05),
+      };
+      
+      setMapRegion(region);
+    }
+  }, [isRouteActive, plannedRoute, userLocation]);
+
+  const handleIncreaseSeats = () => {
+    if (availableSeats < vehicleCapacity) {
+      dispatch(updateAvailableSeats(availableSeats + 1));
+    }
+  };
+
+  const handleDecreaseSeats = () => {
+    if (availableSeats > 0) {
+      dispatch(updateAvailableSeats(availableSeats - 1));
+    }
+  };
 
   const handleStartRide = () => {
     if (stops.length === 0) {
@@ -28,25 +82,28 @@ const ActiveRides = () => {
         { 
           text: 'Start Ride', 
           onPress: () => {
-            // Dispatch start route action
-            // Navigate to ride tracking
-            router.push('/(inside)/ride-tracking');
+            refreshLocation();
           }
         }
       ]
     );
   };
 
-  return (
-    <ThemedView style={styles.container}>
-      <View style={styles.header}>
-        <ThemedText style={styles.title}>Active Rides</ThemedText>
-        <ThemedText style={styles.subtitle}>
-          Available Seats: {availableSeats}/{vehicleCapacity}
-        </ThemedText>
-      </View>
+  const handleRefreshLocation = async () => {
+    await refreshLocation();
+    Alert.alert('Location Updated', 'Your current location has been refreshed.');
+  };
 
-      {!isRouteActive ? (
+  if (!isRouteActive || plannedRoute.length === 0) {
+    return (
+      <ThemedView style={styles.container}>
+        <View style={styles.header}>
+          <ThemedText style={styles.title}>Active Rides</ThemedText>
+          <ThemedText style={styles.subtitle}>
+            Available Seats: {availableSeats}/{vehicleCapacity}
+          </ThemedText>
+        </View>
+
         <View style={styles.setupContainer}>
           <Ionicons name="car-outline" size={64} color="#ccc" />
           <ThemedText style={styles.setupTitle}>No Active Ride</ThemedText>
@@ -61,25 +118,173 @@ const ActiveRides = () => {
             <ThemedText>Set Up Route</ThemedText>
           </ThemedButton>
         </View>
-      ) : (
-        <ScrollView style={styles.activeRideContainer}>
-          <ThemedText style={styles.rideStatus}>Ride in Progress</ThemedText>
-          
-          {/* Current ride details would go here */}
-          <ThemedButton 
-            onPress={() => router.push('/(inside)/ride-tracking')}
-            style={styles.trackButton}
-          >
-            <ThemedText>Track Current Ride</ThemedText>
-          </ThemedButton>
-        </ScrollView>
-      )}
+      </ThemedView>
+    );
+  }
 
-      {/* Ride Requests Section */}
-      <View style={styles.requestsSection}>
-        <ThemedText style={styles.sectionTitle}>Ride Requests</ThemedText>
-        {/* Ride requests list would go here */}
+  return (
+    <ThemedView style={styles.container}>
+      <View style={styles.header}>
+        <ThemedText style={styles.title}>Active Ride</ThemedText>
+        <ThemedText style={styles.subtitle}>
+          Available Seats: {availableSeats}/{vehicleCapacity}
+        </ThemedText>
       </View>
+
+      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Route Map */}
+        <View style={styles.mapContainer}>
+          <ThemedText style={styles.sectionTitle}>Current Route</ThemedText>
+          {mapRegion ? (
+            <MapView
+              style={styles.map}
+              region={mapRegion}
+              showsUserLocation={true}
+              showsMyLocationButton={false}
+            >
+              {/* Route Polyline */}
+              <Polyline
+                coordinates={plannedRoute}
+                strokeColor="#3045bdff"
+                strokeWidth={4}
+                lineCap="round"
+                lineJoin="round"
+              />
+
+              {/* Start Marker - Current Location */}
+              {userLocation && (
+                <Marker
+                  coordinate={userLocation}
+                  title="Your Location"
+                  description="Driver current position"
+                >
+                  <View style={styles.markerCurrent}>
+                    <Ionicons name="navigate" size={16} color="white" />
+                  </View>
+                </Marker>
+              )}
+
+              {/* Destination Marker */}
+              {finalDestination && (
+                <Marker
+                  coordinate={{
+                    latitude: finalDestination.latitude,
+                    longitude: finalDestination.longitude
+                  }}
+                  title={finalDestination.name}
+                  description={finalDestination.address}
+                >
+                  <View style={styles.markerDestination}>
+                    <Ionicons name="flag" size={16} color="white" />
+                  </View>
+                </Marker>
+              )}
+            </MapView>
+          ) : (
+            <GoogleMapComponent
+              style={styles.map}
+              showUserLocation={true}
+              showsMyLocationButton={true}
+            />
+          )}
+        </View>
+
+        {/* Seat Management */}
+        <View style={styles.seatManagement}>
+          <ThemedText style={styles.sectionTitle}>Manage Available Seats</ThemedText>
+          <View style={styles.seatControls}>
+            <ThemedButton 
+              onPress={handleDecreaseSeats}
+              style={[styles.seatButton, availableSeats === 0 && styles.seatButtonDisabled]}
+              disabled={availableSeats === 0}
+            >
+              <Ionicons name="remove" size={24} color="white" />
+            </ThemedButton>
+            
+            <View style={styles.seatDisplay}>
+              <ThemedText style={styles.seatCount}>{availableSeats}</ThemedText>
+              <ThemedText style={styles.seatLabel}>Available Seats</ThemedText>
+            </View>
+            
+            <ThemedButton 
+              onPress={handleIncreaseSeats}
+              style={[styles.seatButton, availableSeats === vehicleCapacity && styles.seatButtonDisabled]}
+              disabled={availableSeats === vehicleCapacity}
+            >
+              <Ionicons name="add" size={24} color="white" />
+            </ThemedButton>
+          </View>
+          <ThemedText style={styles.seatNote}>
+            Passengers will only see your ride if you have available seats
+          </ThemedText>
+        </View>
+
+        {/* Route Information */}
+        <View style={styles.routeInfo}>
+          <ThemedText style={styles.sectionTitle}>Route Information</ThemedText>
+          
+          {finalDestination && (
+            <View style={styles.infoItem}>
+              <Ionicons name="location" size={20} color="#3045bdff" />
+              <View style={styles.infoText}>
+                <ThemedText style={styles.infoLabel}>Destination</ThemedText>
+                <ThemedText style={styles.infoValue}>{finalDestination.name}</ThemedText>
+                <ThemedText style={styles.infoAddress}>{finalDestination.address}</ThemedText>
+              </View>
+            </View>
+          )}
+
+          <View style={styles.infoItem}>
+            <Ionicons name="people" size={20} color="#3045bdff" />
+            <View style={styles.infoText}>
+              <ThemedText style={styles.infoLabel}>Current Passengers</ThemedText>
+              <ThemedText style={styles.infoValue}>
+                {currentPassengers} / {vehicleCapacity}
+              </ThemedText>
+              <ThemedText style={styles.passengerStatus}>
+                {currentPassengers === 0 
+                  ? "No passengers yet" 
+                  : currentPassengers === vehicleCapacity 
+                    ? "Vehicle is full" 
+                    : `${availableSeats} seats available`
+                }
+              </ThemedText>
+            </View>
+          </View>
+
+          <View style={styles.infoItem}>
+            <Ionicons name="car" size={20} color="#3045bdff" />
+            <View style={styles.infoText}>
+              <ThemedText style={styles.infoLabel}>Vehicle Status</ThemedText>
+              <ThemedText style={styles.infoValue}>Active - Accepting Rides</ThemedText>
+              <ThemedText style={styles.availabilityStatus}>
+                {availableSeats > 0 ? "🟢 Available for bookings" : "🔴 Fully booked"}
+              </ThemedText>
+            </View>
+          </View>
+        </View>
+
+        {/* Action Buttons */}
+        <View style={styles.actionButtons}>
+          <ThemedButton 
+            onPress={handleRefreshLocation}
+            style={styles.actionButton}
+          >
+            <Ionicons name="refresh" size={20} color="white" />
+            <ThemedText style={styles.actionButtonText}>Refresh Location</ThemedText>
+          </ThemedButton>
+
+          <ThemedButton 
+            onPress={() => router.push('/(driver)/route-setup')}
+            style={[styles.actionButton, styles.secondaryButton]}
+          >
+            <Ionicons name="create-outline" size={20} color="#3045bdff" />
+            <ThemedText style={[styles.actionButtonText, styles.secondaryButtonText]}>
+              Edit Route
+            </ThemedText>
+          </ThemedButton>
+        </View>
+      </ScrollView>
     </ThemedView>
   );
 };
@@ -100,6 +305,9 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#666',
     marginTop: 5,
+  },
+  content: {
+    flex: 1,
   },
   setupContainer: {
     flex: 1,
@@ -123,28 +331,157 @@ const styles = StyleSheet.create({
     padding: 8,
     width: "50%",
     alignItems: "center"
-
   },
-  activeRideContainer: {
-    flex: 1,
-  },
-  rideStatus: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#3045bdff',
-    marginBottom: 15,
-  },
-  trackButton: {
-    padding: 15,
+  mapContainer: {
     marginBottom: 20,
-  },
-  requestsSection: {
-    marginTop: 20,
   },
   sectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    marginBottom: 15,
+    marginBottom: 12,
+    color: '#333',
+  },
+  map: {
+    height: 200,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  markerCurrent: {
+    backgroundColor: '#4CAF50',
+    padding: 8,
+    borderRadius: 20,
+    borderWidth: 3,
+    borderColor: 'white',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  markerDestination: {
+    backgroundColor: '#ff4444',
+    padding: 8,
+    borderRadius: 20,
+    borderWidth: 3,
+    borderColor: 'white',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  seatManagement: {
+    backgroundColor: 'white',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 20,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+  },
+  seatControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  seatButton: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: '#3045bdff',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  seatButtonDisabled: {
+    backgroundColor: '#ccc',
+  },
+  seatDisplay: {
+    alignItems: 'center',
+  },
+  seatCount: {
+    fontSize: 32,
+    fontWeight: 'bold',
+    color: '#3045bdff',
+  },
+  seatLabel: {
+    fontSize: 14,
+    color: '#666',
+    marginTop: 4,
+  },
+  seatNote: {
+    fontSize: 12,
+    color: '#666',
+    textAlign: 'center',
+    fontStyle: 'italic',
+  },
+  routeInfo: {
+    backgroundColor: 'white',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 20,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+  },
+  infoItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 16,
+  },
+  infoText: {
+    marginLeft: 12,
+    flex: 1,
+  },
+  infoLabel: {
+    fontSize: 14,
+    color: '#666',
+    marginBottom: 2,
+  },
+  infoValue: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+  },
+  infoAddress: {
+    fontSize: 14,
+    color: '#888',
+    marginTop: 2,
+  },
+  passengerStatus: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 2,
+    fontStyle: 'italic',
+  },
+  availabilityStatus: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 2,
+    fontWeight: '500',
+  },
+  actionButtons: {
+    gap: 0,
+    marginBottom: 25,
+  },
+  actionButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#3045bdff',
+    borderRadius: 12,
+    gap: 8,
+  },
+  secondaryButton: {
+    backgroundColor: 'white',
+    borderWidth: 2,
+    borderColor: '#3045bdff',
+  },
+  actionButtonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  secondaryButtonText: {
+    color: '#3045bdff',
   },
 });
 

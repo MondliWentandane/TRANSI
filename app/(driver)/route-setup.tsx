@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAppDispatch } from '@/store/hooks';
-import { setPlannedRoute, setVehicleCapacity } from '@/store/slices/driverRouteSlice';
+import { setPlannedRoute, setVehicleCapacity, startRoute } from '@/store/slices/driverRouteSlice';
 import ThemedView from '@/components/ThemedView';
 import ThemedText from '@/components/ThemedText';
 import ThemedButton from '@/components/ThemedButton';
@@ -19,7 +19,7 @@ import ThemedTextInput from '@/components/ThemedTextInput';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocation } from '@/hooks/useLocation';
 import { GooglePlacesService, GooglePlacePrediction } from '@/services/googlePlaces';
-import { Location } from '@/types/ride';
+import { Location, Coordinate } from '@/types/ride';
 import RouteMapPreview from '@/features/map/components/RouteMapPreview';
 
 const RouteSetup = () => {
@@ -34,6 +34,7 @@ const RouteSetup = () => {
   const [isSearching, setIsSearching] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [selectedDestination, setSelectedDestination] = useState<Location | null>(null);
+  const [routeCoordinates, setRouteCoordinates] = useState<Coordinate[]>([]);
 
   // Load quick suggestions when user location is available
   useEffect(() => {
@@ -50,14 +51,103 @@ const RouteSetup = () => {
         userLocation.latitude,
         userLocation.longitude
       );
-      // Only show 2 quick suggestions
       setQuickSuggestions(destinations.slice(0, 2));
     } catch (error) {
       console.error('Error loading quick suggestions:', error);
     }
   };
 
-  // Handle destination search with autocomplete
+  // Calculate route when destination is selected
+  useEffect(() => {
+    if (selectedDestination && userLocation) {
+      calculateRoute();
+    }
+  }, [selectedDestination, userLocation]);
+
+  const calculateRoute = async () => {
+    if (!selectedDestination || !userLocation) return;
+
+    try {
+      const origin = `${userLocation.latitude},${userLocation.longitude}`;
+      const destinationCoords = `${selectedDestination.latitude},${selectedDestination.longitude}`;
+      
+      const url = `https://maps.googleapis.com/maps/api/directions/json?origin=${origin}&destination=${destinationCoords}&key=AIzaSyDNitt_Uk06MyarxQdVN8f9qQb8hP8k7o4&mode=driving`;
+      
+      const response = await fetch(url);
+      const data = await response.json();
+
+      if (data.status === 'OK' && data.routes && data.routes.length > 0) {
+        const route = data.routes[0];
+        const points = route.overview_polyline?.points;
+        
+        if (points) {
+          const coordinates = decodePolyline(points);
+          setRouteCoordinates(coordinates);
+        }
+      } else {
+        // Fallback: straight line route
+        const straightLine: Coordinate[] = [
+          { latitude: userLocation.latitude, longitude: userLocation.longitude },
+          { latitude: selectedDestination.latitude, longitude: selectedDestination.longitude }
+        ];
+        setRouteCoordinates(straightLine);
+      }
+    } catch (error) {
+      console.error('Route calculation error:', error);
+      // Fallback: straight line route
+      if (selectedDestination && userLocation) {
+        const straightLine: Coordinate[] = [
+          { latitude: userLocation.latitude, longitude: userLocation.longitude },
+          { latitude: selectedDestination.latitude, longitude: selectedDestination.longitude }
+        ];
+        setRouteCoordinates(straightLine);
+      }
+    }
+  };
+
+  // Helper function to decode Google Maps polyline
+  const decodePolyline = (encoded: string): Coordinate[] => {
+    const points: Coordinate[] = [];
+    let index = 0;
+    const len = encoded.length;
+    let lat = 0;
+    let lng = 0;
+
+    while (index < len) {
+      let b: number;
+      let shift = 0;
+      let result = 0;
+      
+      do {
+        b = encoded.charCodeAt(index++) - 63;
+        result |= (b & 0x1f) << shift;
+        shift += 5;
+      } while (b >= 0x20);
+      
+      const dlat = ((result & 1) !== 0 ? ~(result >> 1) : (result >> 1));
+      lat += dlat;
+
+      shift = 0;
+      result = 0;
+      
+      do {
+        b = encoded.charCodeAt(index++) - 63;
+        result |= (b & 0x1f) << shift;
+        shift += 5;
+      } while (b >= 0x20);
+      
+      const dlng = ((result & 1) !== 0 ? ~(result >> 1) : (result >> 1));
+      lng += dlng;
+
+      points.push({
+        latitude: lat * 1e-5,
+        longitude: lng * 1e-5,
+      });
+    }
+
+    return points;
+  };
+
   const handleSearch = async (query: string) => {
     setSearchQuery(query);
     
@@ -88,7 +178,7 @@ const RouteSetup = () => {
     setIsSearching(true);
     setShowSuggestions(false);
     setSearchQuery(prediction.description);
-    Keyboard.dismiss(); // Hide keyboard when suggestion is selected
+    Keyboard.dismiss();
 
     try {
       const location = await GooglePlacesService.getPlaceDetails(prediction.place_id);
@@ -107,7 +197,7 @@ const RouteSetup = () => {
     setSelectedDestination(place);
     setSearchQuery(place.address);
     setShowSuggestions(false);
-    Keyboard.dismiss(); // Hide keyboard
+    Keyboard.dismiss();
   };
 
   const handleSaveRoute = () => {
@@ -122,10 +212,15 @@ const RouteSetup = () => {
       return;
     }
 
-    // Save the route with actual coordinates
+    // Save the route to Redux store
     if (userLocation && selectedDestination) {
       dispatch(setVehicleCapacity(capacityNum));
-      // In a real app, you would also save the route coordinates here
+      dispatch(setPlannedRoute({
+        route: routeCoordinates,
+        destination: selectedDestination,
+        capacity: capacityNum
+      }));
+      dispatch(startRoute()); // Mark route as active
       
       Alert.alert(
         'Route Saved',
@@ -133,7 +228,7 @@ const RouteSetup = () => {
         [
           {
             text: 'OK',
-            onPress: () => router.back()
+            onPress: () => router.push('/(driver)/active-rides')
           }
         ]
       );
@@ -144,9 +239,9 @@ const RouteSetup = () => {
     setSelectedDestination(null);
     setSearchQuery('');
     setSuggestions([]);
+    setRouteCoordinates([]);
   };
 
-  // ✅ FIXED: Enable button when destination is selected
   const isFormValid = capacity && selectedDestination;
 
   return (
@@ -174,7 +269,6 @@ const RouteSetup = () => {
         <View style={styles.inputGroup}>
           <ThemedText style={styles.label}>Final Destination</ThemedText>
           
-          {/* Search Input with Autocomplete */}
           <View style={styles.searchContainer}>
             <ThemedTextInput
               style={styles.searchInput}
@@ -193,7 +287,6 @@ const RouteSetup = () => {
             )}
           </View>
 
-          {/* Autocomplete Suggestions Dropdown */}
           {showSuggestions && searchQuery.length > 0 && (
             <View style={styles.suggestionsContainer}>
               <ScrollView 
@@ -230,7 +323,6 @@ const RouteSetup = () => {
             </View>
           )}
 
-          {/* Quick Suggestions - Only 2 items */}
           {!selectedDestination && quickSuggestions.length > 0 && (
             <View style={styles.quickSuggestions}>
               <ThemedText style={styles.quickSuggestionsLabel}>
@@ -253,7 +345,6 @@ const RouteSetup = () => {
             </View>
           )}
 
-          {/* Selected Destination Display */}
           {selectedDestination && (
             <View style={styles.selectedDestination}>
               <Ionicons name="checkmark-circle" size={20} color="#4CAF50" />
@@ -269,11 +360,10 @@ const RouteSetup = () => {
           )}
         </View>
 
-        {/* Route Map Preview */}
         <View style={styles.mapSection}>
           <ThemedText style={styles.sectionTitle}>Route Preview</ThemedText>
           <RouteMapPreview
-            startLocation={userLocation || { latitude: -23.9045, longitude: 29.4689 }} // Fallback to Polokwane
+            startLocation={userLocation || { latitude: -23.9045, longitude: 29.4689 }}
             destination={selectedDestination}
             style={styles.mapPreview}
           />
@@ -293,7 +383,6 @@ const RouteSetup = () => {
         </View>
       </ScrollView>
 
-      {/* ✅ FIXED: Button is now properly enabled when form is valid */}
       <ThemedButton 
         onPress={handleSaveRoute}
         style={[
@@ -505,7 +594,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   saveButton: {
-    padding: 16,
     width: "100%",
     alignItems: "center",
     backgroundColor: '#3045bdff',

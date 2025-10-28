@@ -1,19 +1,18 @@
 // app/(driver)/dashboard.tsx
-import React from 'react';
-import { View, StyleSheet } from 'react-native';
-import { useUser } from '@/hooks/useUser';
-import ThemedView from '@/components/ThemedView';
-import ThemedText from '@/components/ThemedText';
 import ThemedButton from '@/components/ThemedButton';
+import ThemedText from '@/components/ThemedText';
+import ThemedView from '@/components/ThemedView';
+import { useUser } from '@/hooks/useUser';
 import { useRouter } from 'expo-router';
+import React from 'react';
+import { StyleSheet } from 'react-native';
 
 const DriverDashboard = () => {
-  const { user, switchRole } = useUser();
+  const { user } = useUser(); 
   const router = useRouter();
 
   const handleSwitchToPassenger = () => {
-    switchRole('passenger');
-    router.replace('/(inside)/bookingPg');
+    router.replace('/(driver)/driver-booking');
   };
 
   return (
@@ -46,7 +45,7 @@ const DriverDashboard = () => {
         onPress={handleSwitchToPassenger}
         style={styles.switchButton}
       >
-        <ThemedText>Switch to Passenger Mode</ThemedText>
+        <ThemedText>Book a Ride as Passenger</ThemedText>
       </ThemedButton>
     </ThemedView>
   );

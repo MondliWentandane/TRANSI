@@ -79,7 +79,7 @@ const DriverBooking = () => {
   };
 
   const handleSwitchToDriver = () => {
-    switchRole('driver');
+    console.log('🚗 Switching to driver dashboard');
     router.replace('/(driver)/dashboard');
   };
 

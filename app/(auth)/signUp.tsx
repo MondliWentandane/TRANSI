@@ -84,8 +84,9 @@ const signIn = () => {
       setVehicleCapacity("");
       setCurrentStep('userType');
 
+      // ✅ UPDATED: Success message for drivers (removed "pending approval")
       const successMessage = userType === 'driver'
-        ? "Driver account created successfully! Your account is pending approval. You can now Log In."
+        ? "Driver account created successfully! You can now Log In."
         : "Signed Up Successfully, you can now Log In.";
 
       Alert.alert("Success", successMessage, [{

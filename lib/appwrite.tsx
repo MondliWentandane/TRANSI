@@ -1,3 +1,4 @@
+//  lib/appwrite.tsx
 import 'react-native-url-polyfill/auto';
 import {Client, Account, Avatars} from 'appwrite';
 

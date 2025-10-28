@@ -20,8 +20,8 @@ const login = () => {
         if (user && !loading && !isLoggingIn) {
             console.log('User after login:', user); // Debug log
             if (user.role === 'driver' && user.isDriverApproved) {
-                console.log('Redirecting to driver dashboard');
-                router.replace('/(driver)/dashboard');
+                console.log('Redirecting to driver booking page');
+                router.replace('/(driver)/driver-booking');
             } else {
                 console.log('Redirecting to passenger booking');
                 router.replace('/(inside)/bookingPg');

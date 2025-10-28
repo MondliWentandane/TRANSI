@@ -1,4 +1,4 @@
-// app/(driver)/_layout.tsx - UPDATE
+// app/(driver)/_layout.tsx - UPDATED
 import { Stack } from 'expo-router';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { useUser } from '@/hooks/useUser';
@@ -19,10 +19,9 @@ export default function DriverLayout() {
     <ProtectedRoute>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="dashboard" />
+        <Stack.Screen name="driver-booking" />
         <Stack.Screen name="active-rides" />
-        <Stack.Screen name="route-setup" /> {/* ✅ ADD THIS */}
-        <Stack.Screen name="earnings" />
-        <Stack.Screen name="profile" />
+        <Stack.Screen name="route-setup" />
       </Stack>
     </ProtectedRoute>
   );

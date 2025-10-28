@@ -10,11 +10,11 @@ import ThemedText from '@/components/ThemedText'
 export default function Home() {
   const { user, loading } = useUser();
 
-  // ✅ NEW: Auto-redirect logged-in users based on role
+  // ✅ UPDATED: Auto-redirect logged-in users based on role
   useEffect(() => {
     if (user && !loading) {
       if (user.role === 'driver' && user.isDriverApproved) {
-        router.replace('/(driver)/dashboard');
+        router.replace('/(driver)/driver-booking');
       } else {
         router.replace('/(inside)/bookingPg');
       }
@@ -28,7 +28,7 @@ export default function Home() {
     if (user) {
       //==== User is logged in - redirect based on role
       if (user.role === 'driver' && user.isDriverApproved) {
-        router.push('/(driver)/dashboard');
+        router.push('/(driver)/driver-booking');
       } else {
         router.push('/(inside)/bookingPg');
       }
@@ -40,7 +40,7 @@ export default function Home() {
 
   const getButtonText = () => {
     if (!user) return 'Book Transi';
-    if (user.role === 'driver' && user.isDriverApproved) return 'Go to Dashboard';
+    if (user.role === 'driver' && user.isDriverApproved) return 'Go to Booking';
     return 'Book Ride';
   };
 
@@ -55,7 +55,7 @@ export default function Home() {
       return 'We\'re here to make your daily travel faster, safer, and more convenient — giving you back the time that matters.';
     }
     if (user.role === 'driver' && user.isDriverApproved) {
-      return 'Ready to start accepting rides and earning? Manage your routes and passengers from your dashboard.';
+      return 'Ready to book your next ride? Find available drivers and get to your destination safely.';
     }
     return 'Ready to book your next ride? Find available drivers and get to your destination safely.';
   };

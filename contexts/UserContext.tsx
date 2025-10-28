@@ -1,6 +1,7 @@
 import { createContext, ReactNode, useState, useEffect } from "react";
 import { account } from "@/lib/appwrite";
 import { ID, Models } from "appwrite";
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 type UserRole = 'passenger' | 'driver';
 
@@ -31,20 +32,62 @@ type UserContextType = {
 
 export const UserContext = createContext<UserContextType | null>(null);
 
+// ✅ NEW: AsyncStorage keys for persisting user role
+const USER_ROLE_KEY = 'user_role';
+const USER_DATA_KEY = 'user_data';
+
 export function UserProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
 
-    // ✅ NEW: Get user role from preferences or default to passenger
-    const getUserRoleFromStorage = (): UserRole => {
-        // In a real app, you might store this in AsyncStorage or get from backend
-        return 'passenger'; // Default role
+    // ✅ UPDATED: Get user role from AsyncStorage with user-specific key
+    const getUserRoleFromStorage = async (userId: string): Promise<UserRole> => {
+        try {
+            const key = `${USER_ROLE_KEY}_${userId}`;
+            const savedRole = await AsyncStorage.getItem(key);
+            console.log('🔍 Getting role from storage for user:', userId, 'Role:', savedRole);
+            return (savedRole as UserRole) || 'passenger';
+        } catch (error) {
+            console.log('Error getting user role from storage:', error);
+            return 'passenger';
+        }
+    };
+
+    // ✅ NEW: Save user role to AsyncStorage with user-specific key
+    const saveUserRoleToStorage = async (userId: string, role: UserRole) => {
+        try {
+            const key = `${USER_ROLE_KEY}_${userId}`;
+            await AsyncStorage.setItem(key, role);
+            console.log('💾 Saving role to storage for user:', userId, 'Role:', role);
+        } catch (error) {
+            console.log('Error saving user role to storage:', error);
+        }
+    };
+
+    // ✅ NEW: Save user data to AsyncStorage
+    const saveUserDataToStorage = async (userData: User) => {
+        try {
+            await AsyncStorage.setItem(USER_DATA_KEY, JSON.stringify(userData));
+            console.log('💾 Saving user data to storage:', userData.id);
+        } catch (error) {
+            console.log('Error saving user data to storage:', error);
+        }
+    };
+
+    // ✅ NEW: Get user data from AsyncStorage
+    const getUserDataFromStorage = async (): Promise<User | null> => {
+        try {
+            const userData = await AsyncStorage.getItem(USER_DATA_KEY);
+            return userData ? JSON.parse(userData) : null;
+        } catch (error) {
+            console.log('Error getting user data from storage:', error);
+            return null;
+        }
     };
 
     // ✅ UPDATED: Auto-approve all drivers for testing
     const checkDriverApproval = (userId: string): boolean => {
-        // ✅ TEMPORARY: Auto-approve all drivers for testing
-        return true; // Changed from false to true
+        return true; // Auto-approve all drivers
     };
 
     const checkCurrentSession = async () => {
@@ -54,18 +97,29 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
             if (session) {
                 const userData = await account.get();
-                const userRole = getUserRoleFromStorage();
+                const savedUserData = await getUserDataFromStorage();
+                const userRole = await getUserRoleFromStorage(userData.$id);
                 const isDriverApproved = checkDriverApproval(userData.$id);
                 
-                setUser({
-                    id: userData.$id,
-                    name: userData.name,
-                    email: userData.email,
-                    cellNo: userData.phone || '',
-                    role: userRole,
-                    isDriverApproved: isDriverApproved,
-                    // Vehicle info would be fetched from your database in a real app
-                });
+                console.log('🔄 Session check - User ID:', userData.$id, 'Role from storage:', userRole);
+                
+                // Use saved user data if available and matches current user
+                if (savedUserData && savedUserData.id === userData.$id) {
+                    console.log('✅ Using saved user data');
+                    setUser(savedUserData);
+                } else {
+                    console.log('🆕 Creating new user object');
+                    const newUser: User = {
+                        id: userData.$id,
+                        name: userData.name,
+                        email: userData.email,
+                        cellNo: userData.phone || '',
+                        role: userRole,
+                        isDriverApproved: isDriverApproved,
+                    };
+                    setUser(newUser);
+                    await saveUserDataToStorage(newUser);
+                }
             }
         } catch (error) {
             console.log('No active session:', error);
@@ -90,39 +144,54 @@ export function UserProvider({ children }: { children: ReactNode }) {
 
             await account.createEmailPasswordSession(email, password);
             const response = await account.get();
-            const userRole = getUserRoleFromStorage();
+            const userRole = await getUserRoleFromStorage(response.$id);
             const isDriverApproved = checkDriverApproval(response.$id);
 
-            setUser({
+            console.log('🔐 Login - User ID:', response.$id, 'Role from storage:', userRole);
+
+            const userData: User = {
                 id: response.$id,
                 name: response.name,
                 email: response.email,
                 cellNo: response.phone || '',
                 role: userRole,
                 isDriverApproved: isDriverApproved,
-            });
+            };
+
+            setUser(userData);
+            await saveUserDataToStorage(userData);
+            
+            console.log('✅ Login completed - Final user:', userData);
         } catch (error) {
             console.log('Login error:', error);
             throw error;
         }
     }
 
-    // ✅ UPDATED: Sign up with optional role parameter
+    // ✅ UPDATED: Sign up with proper role persistence
     async function signUp(name: string, email: string, cellNo: string, password: string, role: UserRole = 'passenger') {
         try {
-            await account.create(ID.unique(), email, password, name);
+            const userAccount = await account.create(ID.unique(), email, password, name);
             
-            // In a real app, you would save the role and cellNo to your database here
-            // For now, we'll just login and set the basic user info
+            // Save the role to storage immediately with user ID
+            await saveUserRoleToStorage(userAccount.$id, role);
+            
             await login(email, password);
             
             // Update user with cellNo and role after login
-            setUser(prev => prev ? {
-                ...prev,
+            const updatedUser: User = {
+                id: userAccount.$id,
+                name,
+                email,
                 cellNo,
                 role,
-                isDriverApproved: role === 'driver' ? true : true, // ✅ UPDATED: Drivers are now auto-approved
-            } : prev);
+                isDriverApproved: role === 'driver',
+            };
+            
+            setUser(updatedUser);
+            await saveUserDataToStorage(updatedUser);
+            
+            console.log('✅ SignUp completed - User:', updatedUser);
             
         } catch (error) {
             console.log('Signup error:', error);
@@ -130,21 +199,31 @@ export function UserProvider({ children }: { children: ReactNode }) {
         }
     }
 
-    // ✅ UPDATED: Special signup for drivers with vehicle info
+    // ✅ UPDATED: Special signup for drivers with proper persistence
     async function signUpAsDriver(name: string, email: string, cellNo: string, password: string, vehicleInfo: { type: string; number: string; capacity: number }) {
         try {
-            await account.create(ID.unique(), email, password, name);
+            const userAccount = await account.create(ID.unique(), email, password, name);
+            
+            // Save driver role to storage immediately with user ID
+            await saveUserRoleToStorage(userAccount.$id, 'driver');
+            
             await login(email, password);
             
-            // In a real app, you would save driver-specific info to your database
-            // For now, we'll set the user as a driver (auto-approved)
-            setUser(prev => prev ? {
-                ...prev,
+            // Set the user as a driver with vehicle info
+            const driverUser: User = {
+                id: userAccount.$id,
+                name,
+                email,
                 cellNo,
                 role: 'driver',
-                isDriverApproved: true, // ✅ UPDATED: Drivers are now auto-approved
+                isDriverApproved: true,
                 vehicleInfo: vehicleInfo,
-            } : prev);
+            };
+            
+            setUser(driverUser);
+            await saveUserDataToStorage(driverUser);
+            
+            console.log('✅ Driver SignUp completed - User:', driverUser);
             
         } catch (error) {
             console.log('Driver signup error:', error);
@@ -152,27 +231,43 @@ export function UserProvider({ children }: { children: ReactNode }) {
         }
     }
 
-    // ✅ NEW: Switch between passenger and driver roles
+    // ✅ UPDATED: Switch between passenger and driver roles with persistence
     async function switchRole(role: UserRole) {
         if (!user) return;
 
-        // ✅ UPDATED: No need to check approval since all drivers are auto-approved
-        setUser(prev => prev ? { ...prev, role } : null);
+        // Save the new role to storage with user ID
+        await saveUserRoleToStorage(user.id, role);
         
-        // In a real app, you might save this preference to storage
-        console.log(`Switched to ${role} mode`);
+        const updatedUser = { 
+            ...user, 
+            role 
+        };
+        
+        setUser(updatedUser);
+        await saveUserDataToStorage(updatedUser);
+        
+        console.log(`🔄 Switched to ${role} mode for user:`, user.id);
     }
 
-    // ✅ NEW: Update user information
+    // ✅ UPDATED: Update user information with persistence
     async function updateUser(updates: Partial<User>) {
-        setUser(prev => prev ? { ...prev, ...updates } : null);
+        if (!user) return;
         
-        // In a real app, you would also update this in your database
+        const updatedUser = { ...user, ...updates };
+        setUser(updatedUser);
+        
+        // If role is being updated, save it to storage
+        if (updates.role) {
+            await saveUserRoleToStorage(user.id, updates.role);
+        }
+        
+        await saveUserDataToStorage(updatedUser);
     }
 
     async function logOut() {
         try {
             await account.deleteSession('current');
+            // Don't clear AsyncStorage so role persists between sessions
             setUser(null);
         } catch (error) {
             console.log("Logout error", error);

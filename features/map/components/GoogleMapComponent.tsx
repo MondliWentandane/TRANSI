@@ -1,4 +1,4 @@
-// components/GoogleMapComponent.tsx
+// GoogleMapComponent.tsx
 import React, { useRef, useEffect } from 'react';
 import { StyleSheet, View, ActivityIndicator, Alert } from 'react-native';
 import MapView, { Region } from 'react-native-maps';

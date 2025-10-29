@@ -1,49 +1,177 @@
-// app/(inside)/available-rides.tsx
-// app/(inside)/available-rides.tsx
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View, ScrollView, Pressable, Alert } from 'react-native';
+import { StyleSheet, View, ScrollView, Pressable, Alert, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useAppSelector, useAppDispatch } from '@/store/hooks';
-import { setSelectedRide, filterRidesByType } from '@/store/slices/availableRidesSlice';
+import { useAppSelector } from '@/store/hooks';
 import ThemedView from '@/components/ThemedView';
 import ThemedText from '@/components/ThemedText';
 import ThemedButton from '@/components/ThemedButton';
 import { Ionicons } from '@expo/vector-icons';
-import { AvailableRide } from '@/types/ride';
+import { driverRouteService } from '@/lib/driverRouteService';
+import { rideRequestService } from '@/lib/rideRequestService';
+import { useUser } from '@/hooks/useUser';
+import { useLocation } from '@/hooks/useLocation';
+
+interface AvailableDriver {
+  $id: string;
+  driverId: string;
+  driverName: string;
+  vehicleType: string;
+  vehicleNumber: string;
+  capacity: number;
+  availableSeats: number;
+  currentLocation: {
+    latitude: number;
+    longitude: number;
+  };
+  destination: {
+    name: string;
+    address: string;
+    latitude: number;
+    longitude: number;
+  };
+  estimatedArrival: number;
+  fare: number;
+}
 
 const AvailableRides = () => {
   const router = useRouter();
-  const dispatch = useAppDispatch();
-  const { filteredRides, selectedRide, loading } = useAppSelector(state => state.availableRides);
+  const { user } = useUser();
+  const { location: userLocation } = useLocation();
   const { destination } = useAppSelector(state => state.rideBooking);
   
-  const [selectedType, setSelectedType] = useState<'all' | 'taxi' | 'bus'>('all');
+  const [drivers, setDrivers] = useState<AvailableDriver[]>([]);
+  const [selectedDriver, setSelectedDriver] = useState<AvailableDriver | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [requestingRide, setRequestingRide] = useState(false);
 
   useEffect(() => {
-    // In a real app, you would fetch available rides from your backend here
-    dispatch(filterRidesByType(selectedType));
-  }, [selectedType]);
+    if (destination) {
+      fetchAvailableDrivers();
+    }
+  }, [destination]);
 
-  // ✅ FIXED: Add proper typing to the ride parameter
-  const handleSelectRide = (ride: AvailableRide) => {
-    dispatch(setSelectedRide(ride));
+  const fetchAvailableDrivers = async () => {
+    if (!destination) return;
+
+    try {
+      setLoading(true);
+      const routes = await driverRouteService.getRoutesByDestination(
+        { latitude: destination.latitude, longitude: destination.longitude },
+        50 // 50km radius
+      );
+
+      // Calculate fare for each driver
+      const driversWithFare = routes.map(route => ({
+        $id: route.driverId,
+        driverId: route.driverId,
+        driverName: route.driverName,
+        vehicleType: route.vehicleType,
+        vehicleNumber: route.vehicleNumber,
+        capacity: route.capacity,
+        availableSeats: route.availableSeats,
+        currentLocation: route.currentLocation,
+        destination: route.destination,
+        estimatedArrival: route.estimatedArrival || 15,
+        fare: calculateFare(route.currentLocation, destination),
+      }));
+
+      setDrivers(driversWithFare);
+      console.log('✅ Found', driversWithFare.length, 'available drivers');
+    } catch (error) {
+      console.error('❌ Error fetching drivers:', error);
+      Alert.alert('Error', 'Failed to load available drivers');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleConfirmRide = () => {
-    if (!selectedRide) {
-      Alert.alert('Error', 'Please select a ride first');
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchAvailableDrivers();
+    setRefreshing(false);
+  };
+
+  const calculateFare = (driverLocation: { latitude: number; longitude: number }, dest: any): number => {
+    // Simple fare calculation based on distance
+    const distance = calculateDistance(
+      driverLocation.latitude,
+      driverLocation.longitude,
+      dest.latitude,
+      dest.longitude
+    );
+    
+    const baseFare = 15; // R15 base fare
+    const perKmRate = 8; // R8 per km
+    return Math.round(baseFare + (distance * perKmRate));
+  };
+
+  const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  };
+
+  const handleSelectDriver = (driver: AvailableDriver) => {
+    setSelectedDriver(driver);
+  };
+
+  const handleConfirmRide = async () => {
+    if (!selectedDriver || !user || !userLocation || !destination) {
+      Alert.alert('Error', 'Please ensure all information is available');
       return;
     }
 
     Alert.alert(
-      'Confirm Ride',
-      `Confirm booking with ${selectedRide.driverName} for R${selectedRide.fare}?`,
+      'Confirm Ride Request',
+      `Send ride request to ${selectedDriver.driverName}?\n\nVehicle: ${selectedDriver.vehicleType} (${selectedDriver.vehicleNumber})\nFare: R${selectedDriver.fare.toFixed(2)}`,
       [
         { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Confirm', 
-          onPress: () => router.push('/(inside)/ride-tracking') 
-        }
+        {
+          text: 'Confirm',
+          onPress: async () => {
+            try {
+              setRequestingRide(true);
+
+              // Create ride request
+              await rideRequestService.createRideRequest({
+                passengerId: user.id,
+                passengerName: user.name,
+                driverId: selectedDriver.driverId,
+                pickupLocation: {
+                  name: 'Your Location',
+                  address: 'Current Location',
+                  latitude: userLocation.latitude,
+                  longitude: userLocation.longitude,
+                },
+                destination: destination,
+                fare: selectedDriver.fare,
+              });
+
+              Alert.alert(
+                'Request Sent!',
+                'Your ride request has been sent to the driver. You will be notified once they respond.',
+                [
+                  {
+                    text: 'View Status',
+                    onPress: () => router.push('/(inside)/ride-tracking'),
+                  },
+                ]
+              );
+            } catch (error) {
+              console.error('❌ Error creating ride request:', error);
+              Alert.alert('Error', 'Failed to send ride request. Please try again.');
+            } finally {
+              setRequestingRide(false);
+            }
+          },
+        },
       ]
     );
   };
@@ -53,6 +181,22 @@ const AvailableRides = () => {
     if (minutes === 1) return '1 min';
     return `${minutes} mins`;
   };
+
+  if (loading) {
+    return (
+      <ThemedView style={styles.container}>
+        <View style={styles.header}>
+          <Pressable onPress={() => router.back()} style={styles.backButton}>
+            <Ionicons name="arrow-back" size={24} color="#333" />
+          </Pressable>
+          <ThemedText style={styles.headerTitle}>Available Rides</ThemedText>
+        </View>
+        <View style={styles.loadingContainer}>
+          <ThemedText>Loading available drivers...</ThemedText>
+        </View>
+      </ThemedView>
+    );
+  }
 
   return (
     <ThemedView style={styles.container}>
@@ -74,78 +218,56 @@ const AvailableRides = () => {
         </View>
       )}
 
-      {/* Ride Type Filter */}
-      <View style={styles.filterContainer}>
-        <Pressable
-          style={[styles.filterButton, selectedType === 'all' && styles.filterButtonActive]}
-          onPress={() => setSelectedType('all')}
-        >
-          <ThemedText style={[styles.filterText, selectedType === 'all' && styles.filterTextActive]}>
-            All
-          </ThemedText>
-        </Pressable>
-        <Pressable
-          style={[styles.filterButton, selectedType === 'taxi' && styles.filterButtonActive]}
-          onPress={() => setSelectedType('taxi')}
-        >
-          <ThemedText style={[styles.filterText, selectedType === 'taxi' && styles.filterTextActive]}>
-            Taxi
-          </ThemedText>
-        </Pressable>
-        <Pressable
-          style={[styles.filterButton, selectedType === 'bus' && styles.filterButtonActive]}
-          onPress={() => setSelectedType('bus')}
-        >
-          <ThemedText style={[styles.filterText, selectedType === 'bus' && styles.filterTextActive]}>
-            Bus
-          </ThemedText>
-        </Pressable>
-      </View>
-
-      {/* Available Rides List */}
-      <ScrollView style={styles.ridesList} showsVerticalScrollIndicator={false}>
-        {filteredRides.length === 0 ? (
+      {/* Available Drivers List */}
+      <ScrollView 
+        style={styles.ridesList} 
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
+        {drivers.length === 0 ? (
           <View style={styles.emptyState}>
             <Ionicons name="car-outline" size={64} color="#ccc" />
             <ThemedText style={styles.emptyStateText}>
-              No rides available at the moment
+              No drivers available for this destination
             </ThemedText>
             <ThemedText style={styles.emptyStateSubtext}>
-              Try changing your filters or check back later
+              Try selecting a different destination or check back later
             </ThemedText>
           </View>
         ) : (
-          filteredRides.map((ride: AvailableRide) => ( // ✅ FIXED: Add typing here too
+          drivers.map((driver) => (
             <Pressable
-              key={ride.id}
+              key={driver.driverId}
               style={[
                 styles.rideCard,
-                selectedRide?.id === ride.id && styles.rideCardSelected
+                selectedDriver?.driverId === driver.driverId && styles.rideCardSelected
               ]}
-              onPress={() => handleSelectRide(ride)}
+              onPress={() => handleSelectDriver(driver)}
             >
               <View style={styles.rideHeader}>
                 <View style={styles.driverInfo}>
                   <View style={styles.avatar}>
                     <ThemedText style={styles.avatarText}>
-                      {ride.driverName.charAt(0)}
+                      {driver.driverName.charAt(0).toUpperCase()}
                     </ThemedText>
                   </View>
                   <View>
                     <ThemedText style={styles.driverName}>
-                      {ride.driverName}
+                      {driver.driverName}
                     </ThemedText>
                     <View style={styles.ratingContainer}>
                       <Ionicons name="star" size={16} color="#FFD700" />
-                      <ThemedText style={styles.rating}>{ride.rating}</ThemedText>
+                      <ThemedText style={styles.rating}>4.8</ThemedText>
                       <ThemedText style={styles.vehicleInfo}>
-                        • {ride.vehicleType} • {ride.vehicleNumber}
+                        • {driver.vehicleType} • {driver.vehicleNumber}
                       </ThemedText>
                     </View>
                   </View>
                 </View>
                 <View style={styles.etaContainer}>
-                  <ThemedText style={styles.eta}>{formatETA(ride.eta)}</ThemedText>
+                  <ThemedText style={styles.eta}>{formatETA(driver.estimatedArrival)}</ThemedText>
                 </View>
               </View>
 
@@ -153,22 +275,20 @@ const AvailableRides = () => {
                 <View style={styles.detailItem}>
                   <Ionicons name="people-outline" size={16} color="#666" />
                   <ThemedText style={styles.detailText}>
-                    {ride.availableSeats} seats available
+                    {driver.availableSeats} seats available
                   </ThemedText>
                 </View>
                 <View style={styles.detailItem}>
                   <Ionicons name="cash-outline" size={16} color="#666" />
-                  <ThemedText style={styles.detailText}>R{ride.fare}</ThemedText>
+                  <ThemedText style={styles.detailText}>R{driver.fare.toFixed(2)}</ThemedText>
                 </View>
-                {ride.isShared && (
-                  <View style={styles.detailItem}>
-                    <Ionicons name="git-merge-outline" size={16} color="#666" />
-                    <ThemedText style={styles.detailText}>Shared ride</ThemedText>
-                  </View>
-                )}
+                <View style={styles.detailItem}>
+                  <Ionicons name="navigate-outline" size={16} color="#666" />
+                  <ThemedText style={styles.detailText}>Going to {driver.destination.name}</ThemedText>
+                </View>
               </View>
 
-              {selectedRide?.id === ride.id && (
+              {selectedDriver?.driverId === driver.driverId && (
                 <View style={styles.selectedIndicator}>
                   <Ionicons name="checkmark-circle" size={20} color="#3045bdff" />
                   <ThemedText style={styles.selectedText}>Selected</ThemedText>
@@ -180,11 +300,15 @@ const AvailableRides = () => {
       </ScrollView>
 
       {/* Confirm Ride Button */}
-      {selectedRide && (
+      {selectedDriver && (
         <View style={styles.confirmContainer}>
-          <ThemedButton style={styles.confirmButton} onPress={handleConfirmRide}>
+          <ThemedButton 
+            style={[styles.confirmButton, requestingRide && styles.confirmButtonDisabled]} 
+            onPress={handleConfirmRide}
+            disabled={requestingRide}
+          >
             <ThemedText style={styles.confirmButtonText}>
-              Confirm Ride - R{selectedRide.fare}
+              {requestingRide ? 'Sending Request...' : `Request Ride - R${selectedDriver.fare.toFixed(2)}`}
             </ThemedText>
           </ThemedButton>
         </View>
@@ -192,8 +316,6 @@ const AvailableRides = () => {
     </ThemedView>
   );
 };
-
-// ... rest of your styles remain the same
 
 const styles = StyleSheet.create({
   container: {
@@ -217,6 +339,11 @@ const styles = StyleSheet.create({
     marginLeft: 12,
     color: '#333',
   },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   destinationInfo: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -236,33 +363,6 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     color: '#333',
     flex: 1,
-  },
-  filterContainer: {
-    flexDirection: 'row',
-    padding: 16,
-    gap: 8,
-  },
-  filterButton: {
-    flex: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    backgroundColor: 'white',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-    alignItems: 'center',
-  },
-  filterButtonActive: {
-    backgroundColor: '#3045bdff',
-    borderColor: '#3045bdff',
-  },
-  filterText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#666',
-  },
-  filterTextActive: {
-    color: 'white',
   },
   ridesList: {
     flex: 1,
@@ -339,10 +439,13 @@ const styles = StyleSheet.create({
   rideDetails: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   detailItem: {
     flexDirection: 'row',
     alignItems: 'center',
+    minWidth: '45%',
   },
   detailText: {
     fontSize: 14,
@@ -368,6 +471,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 40,
+    marginTop: 60,
   },
   emptyStateText: {
     fontSize: 18,
@@ -391,7 +495,10 @@ const styles = StyleSheet.create({
   confirmButton: {
     backgroundColor: '#3045bdff',
     borderRadius: 12,
-    paddingVertical: 16,
+  },
+  confirmButtonDisabled: {
+    backgroundColor: '#999',
+    opacity: 0.6,
   },
   confirmButtonText: {
     color: 'white',

@@ -1,177 +1,318 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View, ScrollView, Pressable, Alert } from 'react-native';
+import { StyleSheet, View, ScrollView, Pressable, Alert, RefreshControl } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useAppSelector, useAppDispatch } from '@/store/hooks';
-import { updateRideStatus, updateDriverLocation, updateETA } from '@/store/slices/rideTrackingSlice';
 import ThemedView from '@/components/ThemedView';
 import ThemedText from '@/components/ThemedText';
 import ThemedButton from '@/components/ThemedButton';
 import { Ionicons } from '@expo/vector-icons';
-import GoogleMapComponent from '@/features/map/components/GoogleMapComponent';
+import { useUser } from '@/hooks/useUser';
+import { rideRequestService, RideRequestDocument } from '@/lib/rideRequestService';
 
 type IoniconsName = keyof typeof Ionicons.glyphMap;
 
 const RideTracking = () => {
   const router = useRouter();
-  const dispatch = useAppDispatch();
-  const { activeRide, driverLocation, eta, rideStatus } = useAppSelector(state => state.rideTracking);
-  const { selectedRide } = useAppSelector(state => state.availableRides);
-  
-  const [timeElapsed, setTimeElapsed] = useState(0);
+  const { user } = useUser();
+  const [rideRequests, setRideRequests] = useState<RideRequestDocument[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setTimeElapsed(prev => prev + 1);
+    if (user?.id) {
+      fetchRideRequests();
+    }
+  }, [user]);
 
-      if (timeElapsed === 10) {
-        dispatch(updateRideStatus('driver_en_route'));
-        dispatch(updateETA(5));
-      } else if (timeElapsed === 15) {
-        dispatch(updateRideStatus('picked_up'));
-        dispatch(updateETA(12));
-      } else if (timeElapsed === 27) {
-        dispatch(updateRideStatus('completed'));
-        clearInterval(timer);
-      }
-    }, 1000);
+  const fetchRideRequests = async () => {
+    if (!user?.id) return;
 
-    return () => clearInterval(timer);
-  }, [timeElapsed, dispatch]);
+    try {
+      setLoading(true);
+      const requests = await rideRequestService.getPassengerRideRequests(user.id);
+      setRideRequests(requests);
+      console.log('📋 Fetched', requests.length, 'ride requests for passenger');
+    } catch (error) {
+      console.error('❌ Error fetching ride requests:', error);
+      Alert.alert('Error', 'Failed to load your ride requests');
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  const handleCancelRide = () => {
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchRideRequests();
+    setRefreshing(false);
+  };
+
+  const handleCancelRequest = async (request: RideRequestDocument) => {
     Alert.alert(
-      'Cancel Ride',
-      'Are you sure you want to cancel this ride?',
+      'Cancel Ride Request',
+      'Are you sure you want to cancel this ride request?',
       [
         { text: 'No', style: 'cancel' },
-        { 
-          text: 'Yes, Cancel', 
+        {
+          text: 'Yes, Cancel',
           style: 'destructive',
-          onPress: () => router.replace('/(inside)/bookingPg')
-        }
+          onPress: async () => {
+            try {
+              await rideRequestService.updateRequestStatus(request.$id, 'cancelled');
+              Alert.alert('Request Cancelled', 'Your ride request has been cancelled.');
+              await fetchRideRequests();
+            } catch (error) {
+              console.error('❌ Error cancelling request:', error);
+              Alert.alert('Error', 'Failed to cancel ride request. Please try again.');
+            }
+          },
+        },
       ]
     );
   };
 
-  const handleContactDriver = () => {
-    Alert.alert('Contact Driver', 'Call driver at +27 12 345 6789?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Call', onPress: () => console.log('Calling driver...') }
-    ]);
-  };
-
   const getStatusConfig = (status: string) => {
     const configs = {
-      searching: { icon: 'search-outline' as IoniconsName, color: '#FFA500', text: 'Finding a driver...' },
-      matched: { icon: 'checkmark-circle-outline' as IoniconsName, color: '#3045bdff', text: 'Driver assigned' },
-      driver_en_route: { icon: 'car-outline' as IoniconsName, color: '#3045bdff', text: 'Driver on the way' },
-      picked_up: { icon: 'person-outline' as IoniconsName, color: '#3045bdff', text: 'Picked up' },
-      in_progress: { icon: 'navigate-outline' as IoniconsName, color: '#3045bdff', text: 'On the way' },
-      completed: { icon: 'flag-outline' as IoniconsName, color: '#4CAF50', text: 'Completed' },
+      pending: { icon: 'time-outline' as IoniconsName, color: '#FFA500', text: 'Pending' },
+      accepted: { icon: 'checkmark-circle-outline' as IoniconsName, color: '#4CAF50', text: 'Accepted' },
+      rejected: { icon: 'close-circle-outline' as IoniconsName, color: '#ff4444', text: 'Rejected' },
+      cancelled: { icon: 'ban-outline' as IoniconsName, color: '#999', text: 'Cancelled' },
     };
-    return configs[status as keyof typeof configs] || configs.searching;
+    return configs[status as keyof typeof configs] || configs.pending;
   };
 
-  const statusConfig = getStatusConfig(rideStatus);
+  const formatTimeAgo = (timestamp: string) => {
+    const now = new Date();
+    const created = new Date(timestamp);
+    const diffMs = now.getTime() - created.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+
+    if (diffMins < 1) return 'Just now';
+    if (diffMins < 60) return `${diffMins} min ago`;
+    const diffHours = Math.floor(diffMins / 60);
+    if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+    const diffDays = Math.floor(diffHours / 24);
+    return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+  };
+
+  const pendingRequests = rideRequests.filter(r => r.status === 'pending');
+  const acceptedRequests = rideRequests.filter(r => r.status === 'accepted');
+  const otherRequests = rideRequests.filter(r => r.status !== 'pending' && r.status !== 'accepted');
+
+  if (loading && !refreshing) {
+    return (
+      <ThemedView style={styles.container}>
+        <View style={styles.header}>
+          <ThemedText style={styles.title}>My Ride Requests</ThemedText>
+        </View>
+        <View style={styles.loadingContainer}>
+          <ThemedText>Loading your requests...</ThemedText>
+        </View>
+      </ThemedView>
+    );
+  }
 
   return (
     <ThemedView style={styles.container}>
-      <View style={styles.mapContainer}>
-        <GoogleMapComponent
-          style={styles.map}
-          showUserLocation={true}
-          showsMyLocationButton={true}
-        />
+      <View style={styles.header}>
+        <ThemedText style={styles.title}>My Ride Requests</ThemedText>
+        <ThemedText style={styles.subtitle}>
+          {pendingRequests.length} pending • {acceptedRequests.length} accepted
+        </ThemedText>
       </View>
 
-      <View style={styles.rideCard}>
-        {/* Status Header */}
-        <View style={styles.statusHeader}>
-          <Ionicons name={statusConfig.icon} size={24} color={statusConfig.color} />
-          <ThemedText style={styles.statusText}>{statusConfig.text}</ThemedText>
-          <ThemedText style={styles.etaText}>
-            {rideStatus !== 'completed' ? `${eta} min` : 'Arrived'}
-          </ThemedText>
-        </View>
+      <ScrollView
+        style={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
+        {/* Accepted Requests */}
+        {acceptedRequests.length > 0 && (
+          <View style={styles.section}>
+            <ThemedText style={styles.sectionTitle}>✅ Accepted Rides</ThemedText>
+            {acceptedRequests.map((request) => {
+              const statusConfig = getStatusConfig(request.status);
+              return (
+                <View key={request.$id} style={[styles.requestCard, styles.acceptedCard]}>
+                  <View style={styles.requestHeader}>
+                    <View>
+                      <ThemedText style={styles.driverName}>
+                        Driver: {request.driverId || 'Unknown Driver'}
+                      </ThemedText>
+                      <ThemedText style={styles.timeAgo}>
+                        {formatTimeAgo(request.$createdAt)}
+                      </ThemedText>
+                    </View>
+                    <View style={[styles.statusBadge, { backgroundColor: statusConfig.color + '20' }]}>
+                      <Ionicons name={statusConfig.icon} size={16} color={statusConfig.color} />
+                      <ThemedText style={[styles.statusText, { color: statusConfig.color }]}>
+                        {statusConfig.text}
+                      </ThemedText>
+                    </View>
+                  </View>
 
-        {/* Driver Info */}
-        {selectedRide && (
-          <View style={styles.driverInfo}>
-            <View style={styles.avatar}>
-              <ThemedText style={styles.avatarText}>
-                {selectedRide.driverName.charAt(0)}
-              </ThemedText>
-            </View>
-            <View style={styles.driverDetails}>
-              <ThemedText style={styles.driverName}>{selectedRide.driverName}</ThemedText>
-              <View style={styles.ratingContainer}>
-                <Ionicons name="star" size={16} color="#FFD700" />
-                <ThemedText style={styles.rating}>{selectedRide.rating}</ThemedText>
-                <ThemedText style={styles.vehicleInfo}>
-                  {selectedRide.vehicleType} • {selectedRide.vehicleNumber}
-                </ThemedText>
-              </View>
-            </View>
+                  <View style={styles.requestDetails}>
+                    <View style={styles.locationRow}>
+                      <Ionicons name="location" size={18} color="#3045bdff" />
+                      <View style={styles.locationInfo}>
+                        <ThemedText style={styles.locationLabel}>Pickup</ThemedText>
+                        <ThemedText style={styles.locationText} numberOfLines={2}>
+                          {request.pickupLocation.address}
+                        </ThemedText>
+                      </View>
+                    </View>
+
+                    <View style={styles.locationRow}>
+                      <Ionicons name="flag" size={18} color="#ff4444" />
+                      <View style={styles.locationInfo}>
+                        <ThemedText style={styles.locationLabel}>Destination</ThemedText>
+                        <ThemedText style={styles.locationText} numberOfLines={2}>
+                          {request.destination.address}
+                        </ThemedText>
+                      </View>
+                    </View>
+
+                    <View style={styles.fareRow}>
+                      <Ionicons name="cash-outline" size={18} color="#4CAF50" />
+                      <ThemedText style={styles.fareText}>R{request.fare.toFixed(2)}</ThemedText>
+                    </View>
+                  </View>
+
+                  <View style={styles.acceptedMessage}>
+                    <Ionicons name="information-circle" size={16} color="#4CAF50" />
+                    <ThemedText style={styles.acceptedMessageText}>
+                      Your ride has been accepted! The driver will pick you up soon.
+                    </ThemedText>
+                  </View>
+                </View>
+              );
+            })}
           </View>
         )}
 
-        
-        <View style={styles.rideDetails}>
-          <View style={styles.detailRow}>
-            <Ionicons name="location-outline" size={20} color="#666" />
-            <ThemedText style={styles.detailText} numberOfLines={2}>
-              Pickup: Your current location
-            </ThemedText>
-          </View>
-          <View style={styles.detailRow}>
-            <Ionicons name="flag-outline" size={20} color="#666" />
-            <ThemedText style={styles.detailText} numberOfLines={2}>
-              Destination: {activeRide?.destination.address}
-            </ThemedText>
-          </View>
-          <View style={styles.detailRow}>
-            <Ionicons name="cash-outline" size={20} color="#666" />
-            <ThemedText style={styles.detailText}>
-              Fare: R{selectedRide?.fare}
-            </ThemedText>
-          </View>
-        </View>
+        {/* Pending Requests */}
+        {pendingRequests.length > 0 && (
+          <View style={styles.section}>
+            <ThemedText style={styles.sectionTitle}>⏳ Pending Requests</ThemedText>
+            {pendingRequests.map((request) => {
+              const statusConfig = getStatusConfig(request.status);
+              return (
+                <View key={request.$id} style={styles.requestCard}>
+                  <View style={styles.requestHeader}>
+                    <View>
+                      <ThemedText style={styles.driverName}>
+                        Waiting for {request.driverId || 'driver'} to respond
+                      </ThemedText>
+                      <ThemedText style={styles.timeAgo}>
+                        {formatTimeAgo(request.$createdAt)}
+                      </ThemedText>
+                    </View>
+                    <View style={[styles.statusBadge, { backgroundColor: statusConfig.color + '20' }]}>
+                      <Ionicons name={statusConfig.icon} size={16} color={statusConfig.color} />
+                      <ThemedText style={[styles.statusText, { color: statusConfig.color }]}>
+                        {statusConfig.text}
+                      </ThemedText>
+                    </View>
+                  </View>
 
-        
-        <View style={styles.actionButtons}>
-          <Pressable style={styles.actionButton} onPress={handleContactDriver}>
-            <Ionicons name="call-outline" size={20} color="#3045bdff" />
-            <ThemedText style={styles.actionButtonText}>Call</ThemedText>
-          </Pressable>
-          
-          <Pressable style={styles.actionButton} onPress={handleContactDriver}>
-            <Ionicons name="chatbubble-outline" size={20} color="#3045bdff" />
-            <ThemedText style={styles.actionButtonText}>Message</ThemedText>
-          </Pressable>
-          
-          <Pressable style={styles.actionButton} onPress={handleCancelRide}>
-            <Ionicons name="close-circle-outline" size={20} color="#ff4444" />
-            <ThemedText style={[styles.actionButtonText, { color: '#ff4444' }]}>
-              Cancel
-            </ThemedText>
-          </Pressable>
-        </View>
+                  <View style={styles.requestDetails}>
+                    <View style={styles.locationRow}>
+                      <Ionicons name="location" size={18} color="#3045bdff" />
+                      <View style={styles.locationInfo}>
+                        <ThemedText style={styles.locationLabel}>Pickup</ThemedText>
+                        <ThemedText style={styles.locationText} numberOfLines={2}>
+                          {request.pickupLocation.address}
+                        </ThemedText>
+                      </View>
+                    </View>
 
-        {/* Safety Features */}
-        <View style={styles.safetyFeatures}>
-          <ThemedText style={styles.safetyTitle}>Safety Features</ThemedText>
-          <View style={styles.safetyButtons}>
-            <Pressable style={styles.safetyButton}>
-              <Ionicons name="shield-checkmark-outline" size={20} color="#3045bdff" />
-              <ThemedText style={styles.safetyButtonText}>Share Trip</ThemedText>
-            </Pressable>
-            <Pressable style={styles.safetyButton}>
-              <Ionicons name="warning-outline" size={20} color="#ff4444" />
-              <ThemedText style={styles.safetyButtonText}>Emergency</ThemedText>
-            </Pressable>
+                    <View style={styles.locationRow}>
+                      <Ionicons name="flag" size={18} color="#ff4444" />
+                      <View style={styles.locationInfo}>
+                        <ThemedText style={styles.locationLabel}>Destination</ThemedText>
+                        <ThemedText style={styles.locationText} numberOfLines={2}>
+                          {request.destination.address}
+                        </ThemedText>
+                      </View>
+                    </View>
+
+                    <View style={styles.fareRow}>
+                      <Ionicons name="cash-outline" size={18} color="#4CAF50" />
+                      <ThemedText style={styles.fareText}>R{request.fare.toFixed(2)}</ThemedText>
+                    </View>
+                  </View>
+
+                  <ThemedButton
+                    onPress={() => handleCancelRequest(request)}
+                    style={styles.cancelButton}
+                  >
+                    <Ionicons name="close-circle" size={18} color="#ff4444" />
+                    <ThemedText style={styles.cancelButtonText}>Cancel Request</ThemedText>
+                  </ThemedButton>
+                </View>
+              );
+            })}
           </View>
-        </View>
-      </View>
+        )}
+
+        {/* Other Requests (Rejected/Cancelled) */}
+        {otherRequests.length > 0 && (
+          <View style={styles.section}>
+            <ThemedText style={styles.sectionTitle}>Recent Activity</ThemedText>
+            {otherRequests.map((request) => {
+              const statusConfig = getStatusConfig(request.status);
+              return (
+                <View key={request.$id} style={[styles.requestCard, styles.inactiveCard]}>
+                  <View style={styles.requestHeader}>
+                    <View>
+                      <ThemedText style={styles.driverName}>
+                        {request.driverId || 'Unknown Driver'}
+                      </ThemedText>
+                      <ThemedText style={styles.timeAgo}>
+                        {formatTimeAgo(request.$createdAt)}
+                      </ThemedText>
+                    </View>
+                    <View style={[styles.statusBadge, { backgroundColor: statusConfig.color + '20' }]}>
+                      <Ionicons name={statusConfig.icon} size={16} color={statusConfig.color} />
+                      <ThemedText style={[styles.statusText, { color: statusConfig.color }]}>
+                        {statusConfig.text}
+                      </ThemedText>
+                    </View>
+                  </View>
+
+                  <View style={styles.requestDetails}>
+                    <View style={styles.locationRow}>
+                      <Ionicons name="location" size={16} color="#999" />
+                      <View style={styles.locationInfo}>
+                        <ThemedText style={styles.locationTextInactive} numberOfLines={1}>
+                          {request.destination.address}
+                        </ThemedText>
+                      </View>
+                    </View>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
+
+        {/* Empty State */}
+        {rideRequests.length === 0 && (
+          <View style={styles.emptyState}>
+            <Ionicons name="car-outline" size={64} color="#ccc" />
+            <ThemedText style={styles.emptyStateTitle}>No Ride Requests</ThemedText>
+            <ThemedText style={styles.emptyStateText}>
+              When you request a ride, it will appear here
+            </ThemedText>
+            <ThemedButton
+              onPress={() => router.push('/(inside)/bookingPg')}
+              style={styles.bookRideButton}
+            >
+              <ThemedText style={styles.bookRideButtonText}>Book a Ride</ThemedText>
+            </ThemedButton>
+          </View>
+        )}
+      </ScrollView>
     </ThemedView>
   );
 };
@@ -181,144 +322,182 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#f5f5f5',
   },
-  mapContainer: {
-    flex: 1,
-  },
-  map: {
-    flex: 1,
-  },
-  rideCard: {
-    backgroundColor: 'white',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+  header: {
     padding: 20,
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-  },
-  statusHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 16,
-  },
-  statusText: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333',
-    flex: 1,
-    marginLeft: 8,
-  },
-  etaText: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#3045bdff',
-  },
-  driverInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-    paddingBottom: 16,
+    backgroundColor: 'white',
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: '#e0e0e0',
   },
-  avatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#3045bdff',
+  title: {
+    fontSize: 24,
+    fontWeight: 'bold',
+  },
+  subtitle: {
+    fontSize: 16,
+    color: '#666',
+    marginTop: 5,
+  },
+  loadingContainer: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
   },
-  avatarText: {
-    color: 'white',
-    fontWeight: 'bold',
-    fontSize: 20,
-  },
-  driverDetails: {
+  content: {
     flex: 1,
   },
-  driverName: {
+  section: {
+    padding: 16,
+  },
+  sectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
+    marginBottom: 12,
     color: '#333',
-    marginBottom: 4,
   },
-  ratingContainer: {
+  requestCard: {
+    backgroundColor: 'white',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+  },
+  acceptedCard: {
+    borderLeftWidth: 4,
+    borderLeftColor: '#4CAF50',
+  },
+  inactiveCard: {
+    opacity: 0.7,
+  },
+  requestHeader: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-  },
-  rating: {
-    fontSize: 14,
-    color: '#666',
-    marginLeft: 4,
-    marginRight: 8,
-  },
-  vehicleInfo: {
-    fontSize: 14,
-    color: '#666',
-  },
-  rideDetails: {
-    marginBottom: 20,
-  },
-  detailRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
     marginBottom: 12,
   },
-  detailText: {
-    fontSize: 16,
-    color: '#333',
-    marginLeft: 12,
-    flex: 1,
-  },
-  actionButtons: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginBottom: 20,
-    paddingBottom: 20,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  actionButton: {
-    alignItems: 'center',
-    padding: 12,
-  },
-  actionButtonText: {
-    fontSize: 14,
-    color: '#3045bdff',
-    marginTop: 4,
-    fontWeight: '500',
-  },
-  safetyFeatures: {
-    marginBottom: 10,
-  },
-  safetyTitle: {
+  driverName: {
     fontSize: 16,
     fontWeight: 'bold',
     color: '#333',
+  },
+  timeAgo: {
+    fontSize: 12,
+    color: '#999',
+    marginTop: 2,
+  },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 12,
+    gap: 4,
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  requestDetails: {
     marginBottom: 12,
   },
-  safetyButtons: {
+  locationRow: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    alignItems: 'flex-start',
+    marginBottom: 10,
   },
-  safetyButton: {
-    alignItems: 'center',
-    padding: 12,
-    backgroundColor: '#f8f9fa',
-    borderRadius: 8,
+  locationInfo: {
+    marginLeft: 10,
     flex: 1,
-    marginHorizontal: 6,
   },
-  safetyButtonText: {
+  locationLabel: {
+    fontSize: 12,
+    color: '#999',
+    marginBottom: 2,
+  },
+  locationText: {
     fontSize: 14,
     color: '#333',
-    marginTop: 4,
+  },
+  locationTextInactive: {
+    fontSize: 14,
+    color: '#999',
+  },
+  fareRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#f0f0f0',
+  },
+  fareText: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#4CAF50',
+    marginLeft: 8,
+  },
+  cancelButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'white',
+    borderWidth: 2,
+    borderColor: '#ff4444',
+    borderRadius: 8,
+    paddingVertical: 10,
+    gap: 6,
+  },
+  cancelButtonText: {
+    color: '#ff4444',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  acceptedMessage: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#4CAF5010',
+    padding: 10,
+    borderRadius: 8,
+    gap: 8,
+  },
+  acceptedMessageText: {
+    flex: 1,
+    fontSize: 13,
+    color: '#4CAF50',
     fontWeight: '500',
+  },
+  emptyState: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 40,
+    marginTop: 80,
+  },
+  emptyStateTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#666',
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  emptyStateText: {
+    fontSize: 14,
+    color: '#999',
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  bookRideButton: {
+    backgroundColor: '#3045bdff',
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 32,
+  },
+  bookRideButtonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
 

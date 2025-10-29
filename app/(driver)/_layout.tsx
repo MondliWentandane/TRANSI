@@ -1,4 +1,3 @@
-// app/(driver)/_layout.tsx - FIXED
 import { Stack } from 'expo-router';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { useUser } from '@/hooks/useUser';
@@ -11,7 +10,6 @@ export default function DriverLayout() {
   const [hasChecked, setHasChecked] = useState(false);
 
   useEffect(() => {
-    // Only check once when user data is loaded
     if (!loading && user && !hasChecked) {
       console.log('🔍 DriverLayout check - User:', user.role, 'Approved:', user.isDriverApproved);
       
@@ -23,9 +21,8 @@ export default function DriverLayout() {
     }
   }, [user, loading, hasChecked]);
 
-  // Don't render anything while checking
   if (loading || !hasChecked) {
-    return null; // or a loading spinner
+    return null;
   }
 
   return (
@@ -35,6 +32,7 @@ export default function DriverLayout() {
         <Stack.Screen name="driver-booking" />
         <Stack.Screen name="active-rides" />
         <Stack.Screen name="route-setup" />
+        <Stack.Screen name="ride-requests" />
       </Stack>
     </ProtectedRoute>
   );

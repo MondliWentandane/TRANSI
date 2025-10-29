@@ -8,7 +8,6 @@ import ThemedButton from '@/components/ThemedButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useUser } from '@/hooks/useUser';
 import { updateAvailableSeats } from '@/store/slices/driverRouteSlice';
-import GoogleMapComponent from '@/features/map/components/GoogleMapComponent';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import { useLocation } from '@/hooks/useLocation';
 import { driverRouteService } from '@/lib/driverRouteService';
@@ -32,14 +31,10 @@ const ActiveRides = () => {
   const [isSavingToAppWrite, setIsSavingToAppWrite] = useState(false);
   const [appWriteRouteId, setAppWriteRouteId] = useState<string | null>(null);
 
-  // ✅ UPDATED: Get vehicle info from user context
   const vehicleType = user?.vehicleInfo?.type || 'Not specified';
   const vehicleNumber = user?.vehicleInfo?.number || 'Not specified';
-
-  // Calculate current passengers based on available seats
   const currentPassengers = vehicleCapacity - availableSeats;
 
-  // ✅ UPDATED: Save route data to AppWrite when route is active and data changes
   useEffect(() => {
     if (isRouteActive && user && userLocation && finalDestination && plannedRoute.length > 0) {
       saveRouteToAppWrite();
@@ -62,8 +57,7 @@ const ActiveRides = () => {
         currentLocation: userLocation,
         destination: finalDestination,
         isActive: isRouteActive,
-        estimatedArrival: calculateETA(), // You can implement this function
-        // REMOVED: pickupPoints - this column doesn't exist in AppWrite table
+        estimatedArrival: calculateETA(),
       };
 
       console.log('💾 Attempting to save to AppWrite...', {
@@ -91,22 +85,18 @@ const ActiveRides = () => {
   };
 
   const calculateETA = (): number => {
-    // Simple ETA calculation - you can improve this with actual routing
     if (plannedRoute.length < 2) return 0;
     
-    // Calculate approximate distance and time (very basic)
     const start = plannedRoute[0];
     const end = plannedRoute[plannedRoute.length - 1];
     const distance = calculateDistance(start.latitude, start.longitude, end.latitude, end.longitude);
     
-    // Assume average speed of 40 km/h in urban areas
     const timeInMinutes = Math.round((distance / 40) * 60);
-    return Math.max(5, timeInMinutes); // Minimum 5 minutes
+    return Math.max(5, timeInMinutes);
   };
 
   const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
-    // Haversine formula to calculate distance in km
-    const R = 6371; // Earth's radius in km
+    const R = 6371;
     const dLat = (lat2 - lat1) * Math.PI / 180;
     const dLon = (lon2 - lon1) * Math.PI / 180;
     const a = 
@@ -117,7 +107,6 @@ const ActiveRides = () => {
     return R * c;
   };
 
-  // ✅ UPDATED: Display route data to console when component mounts or data changes
   useEffect(() => {
     console.log('=== ACTIVE RIDES PAGE DATA ===');
     console.log('Driver User:', {
@@ -141,7 +130,6 @@ const ActiveRides = () => {
       destination: finalDestination,
       isActive: isRouteActive,
       estimatedArrival: calculateETA(),
-      // REMOVED: pickupPoints from console log for AppWrite data
     });
 
     console.log('Final Destination:', finalDestination);
@@ -155,7 +143,6 @@ const ActiveRides = () => {
     console.log('=== END ACTIVE RIDES DATA ===');
   }, [user, plannedRoute, isRouteActive, availableSeats, vehicleCapacity, finalDestination, pickupPoints, userLocation, vehicleType, vehicleNumber, appWriteRouteId]);
 
-  // Update map region when route is active
   useEffect(() => {
     if (isRouteActive && plannedRoute.length > 0 && userLocation) {
       const coordinates = plannedRoute;
@@ -242,6 +229,18 @@ const ActiveRides = () => {
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Tab Navigation for Ride Requests */}
+        <View style={styles.tabContainer}>
+          <ThemedButton 
+            onPress={() => router.push('/(driver)/ride-requests')}
+            style={styles.requestsTab}
+          >
+            <Ionicons name="notifications" size={20} color="white" />
+            <ThemedText style={styles.requestsTabText}>View Ride Requests</ThemedText>
+            {/* You can add a badge for pending requests count here */}
+          </ThemedButton>
+        </View>
+
         {/* AppWrite Status */}
         <View style={styles.appWriteStatus}>
           <Ionicons 
@@ -310,7 +309,7 @@ const ActiveRides = () => {
                 </Marker>
               )}
 
-              {/* Pickup Points */}
+              {/* Pickup Points with Yellow Markers */}
               {pickupPoints.map((point, index) => (
                 <Marker
                   key={index}
@@ -328,11 +327,9 @@ const ActiveRides = () => {
               ))}
             </MapView>
           ) : (
-            <GoogleMapComponent
-              style={styles.map}
-              showUserLocation={true}
-              showsMyLocationButton={true}
-            />
+            <View style={styles.mapPlaceholder}>
+              <ThemedText>Loading map...</ThemedText>
+            </View>
           )}
         </View>
 
@@ -368,13 +365,18 @@ const ActiveRides = () => {
             <ThemedText style={styles.sectionTitle}>Scheduled Pickups</ThemedText>
             {pickupPoints.map((point, index) => (
               <View key={index} style={styles.pickupPointItem}>
-                <Ionicons name="person-circle-outline" size={24} color="#3045bdff" />
+                <View style={styles.pickupMarkerSmall}>
+                  <ThemedText style={styles.pickupIndexText}>{index + 1}</ThemedText>
+                </View>
                 <View style={styles.pickupPointInfo}>
                   <ThemedText style={styles.passengerName}>
                     {point.passengerName}
                   </ThemedText>
                   <ThemedText style={styles.passengerCount}>
                     {point.passengersCount} passenger(s)
+                  </ThemedText>
+                  <ThemedText style={styles.pickupLocationText}>
+                    📍 Lat: {point.location.latitude.toFixed(4)}, Lng: {point.location.longitude.toFixed(4)}
                   </ThemedText>
                 </View>
               </View>
@@ -502,6 +504,27 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
   },
+  tabContainer: {
+    marginBottom: 16,
+  },
+  requestsTab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FF9800',
+    borderRadius: 12,
+    gap: 8,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+  },
+  requestsTabText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
+  },
   appWriteStatus: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -572,6 +595,13 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: 'hidden',
   },
+  mapPlaceholder: {
+    height: 250,
+    borderRadius: 12,
+    backgroundColor: '#f0f0f0',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   markerCurrent: {
     backgroundColor: '#4CAF50',
     padding: 8,
@@ -591,15 +621,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   pickupMarker: {
-    backgroundColor: '#FF9800',
-    padding: 6,
-    borderRadius: 12,
-    borderWidth: 2,
+    backgroundColor: '#FFA500',
+    padding: 8,
+    borderRadius: 16,
+    borderWidth: 3,
     borderColor: 'white',
     justifyContent: 'center',
     alignItems: 'center',
     flexDirection: 'row',
     gap: 2,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 3,
   },
   pickupMarkerText: {
     color: 'white',
@@ -635,8 +670,21 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#f0f0f0',
   },
+  pickupMarkerSmall: {
+    backgroundColor: '#FFA500',
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  pickupIndexText: {
+    color: 'white',
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
   pickupPointInfo: {
-    marginLeft: 12,
     flex: 1,
   },
   passengerName: {
@@ -648,6 +696,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#666',
     marginTop: 2,
+  },
+  pickupLocationText: {
+    fontSize: 12,
+    color: '#999',
+    marginTop: 4,
   },
   seatManagement: {
     backgroundColor: 'white',
@@ -744,7 +797,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   actionButtons: {
-    gap: 0,
+    gap: 10,
     marginBottom: 25,
   },
   actionButton: {

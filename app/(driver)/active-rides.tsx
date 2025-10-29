@@ -11,6 +11,7 @@ import { updateAvailableSeats } from '@/store/slices/driverRouteSlice';
 import GoogleMapComponent from '@/features/map/components/GoogleMapComponent';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import { useLocation } from '@/hooks/useLocation';
+import { driverRouteService } from '@/lib/driverRouteService';
 
 const ActiveRides = () => {
   const router = useRouter();
@@ -28,6 +29,8 @@ const ActiveRides = () => {
   } = useAppSelector(state => state.driverRoute);
 
   const [mapRegion, setMapRegion] = useState<any>(null);
+  const [isSavingToAppWrite, setIsSavingToAppWrite] = useState(false);
+  const [appWriteRouteId, setAppWriteRouteId] = useState<string | null>(null);
 
   // ✅ UPDATED: Get vehicle info from user context
   const vehicleType = user?.vehicleInfo?.type || 'Not specified';
@@ -35,6 +38,84 @@ const ActiveRides = () => {
 
   // Calculate current passengers based on available seats
   const currentPassengers = vehicleCapacity - availableSeats;
+
+  // ✅ UPDATED: Save route data to AppWrite when route is active and data changes
+  useEffect(() => {
+    if (isRouteActive && user && userLocation && finalDestination && plannedRoute.length > 0) {
+      saveRouteToAppWrite();
+    }
+  }, [isRouteActive, user, userLocation, finalDestination, plannedRoute, availableSeats, vehicleCapacity]);
+
+  const saveRouteToAppWrite = async () => {
+    if (!user || !userLocation || !finalDestination) return;
+    
+    setIsSavingToAppWrite(true);
+    try {
+      const routeData = {
+        driverId: user.id,
+        driverName: user.name,
+        vehicleType: vehicleType,
+        vehicleNumber: vehicleNumber,
+        capacity: vehicleCapacity,
+        availableSeats: availableSeats,
+        route: plannedRoute,
+        currentLocation: userLocation,
+        destination: finalDestination,
+        isActive: isRouteActive,
+        estimatedArrival: calculateETA(), // You can implement this function
+        // REMOVED: pickupPoints - this column doesn't exist in AppWrite table
+      };
+
+      console.log('💾 Attempting to save to AppWrite...', {
+        driverId: user.id,
+        driverName: user.name,
+        vehicleType: vehicleType,
+        vehicleNumber: vehicleNumber
+      });
+
+      const result = await driverRouteService.createOrUpdateRoute(routeData);
+      setAppWriteRouteId(result.$id);
+      
+      console.log('✅ Successfully saved to AppWrite! Route ID:', result.$id);
+      
+    } catch (error) {
+      console.error('❌ Failed to save to AppWrite:', error);
+      Alert.alert(
+        'Sync Error', 
+        'Could not sync route data with server. Please check your connection.',
+        [{ text: 'OK' }]
+      );
+    } finally {
+      setIsSavingToAppWrite(false);
+    }
+  };
+
+  const calculateETA = (): number => {
+    // Simple ETA calculation - you can improve this with actual routing
+    if (plannedRoute.length < 2) return 0;
+    
+    // Calculate approximate distance and time (very basic)
+    const start = plannedRoute[0];
+    const end = plannedRoute[plannedRoute.length - 1];
+    const distance = calculateDistance(start.latitude, start.longitude, end.latitude, end.longitude);
+    
+    // Assume average speed of 40 km/h in urban areas
+    const timeInMinutes = Math.round((distance / 40) * 60);
+    return Math.max(5, timeInMinutes); // Minimum 5 minutes
+  };
+
+  const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
+    // Haversine formula to calculate distance in km
+    const R = 6371; // Earth's radius in km
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = 
+      Math.sin(dLat/2) * Math.sin(dLat/2) +
+      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+      Math.sin(dLon/2) * Math.sin(dLon/2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return R * c;
+  };
 
   // ✅ UPDATED: Display route data to console when component mounts or data changes
   useEffect(() => {
@@ -59,8 +140,8 @@ const ActiveRides = () => {
       currentLocation: userLocation,
       destination: finalDestination,
       isActive: isRouteActive,
-      estimatedArrival: 'To be calculated',
-      pickupPoints: pickupPoints
+      estimatedArrival: calculateETA(),
+      // REMOVED: pickupPoints from console log for AppWrite data
     });
 
     console.log('Final Destination:', finalDestination);
@@ -70,8 +151,9 @@ const ActiveRides = () => {
     console.log('User Location:', userLocation);
     console.log('Vehicle Type:', vehicleType);
     console.log('Vehicle Number:', vehicleNumber);
+    console.log('AppWrite Route ID:', appWriteRouteId);
     console.log('=== END ACTIVE RIDES DATA ===');
-  }, [user, plannedRoute, isRouteActive, availableSeats, vehicleCapacity, finalDestination, pickupPoints, userLocation, vehicleType, vehicleNumber]);
+  }, [user, plannedRoute, isRouteActive, availableSeats, vehicleCapacity, finalDestination, pickupPoints, userLocation, vehicleType, vehicleNumber, appWriteRouteId]);
 
   // Update map region when route is active
   useEffect(() => {
@@ -113,6 +195,13 @@ const ActiveRides = () => {
     Alert.alert('Location Updated', 'Your current location has been refreshed.');
   };
 
+  const handleManualSync = async () => {
+    if (isRouteActive) {
+      await saveRouteToAppWrite();
+      Alert.alert('Sync Complete', 'Route data synced with server.');
+    }
+  };
+
   if (!isRouteActive || plannedRoute.length === 0) {
     return (
       <ThemedView style={styles.container}>
@@ -147,10 +236,32 @@ const ActiveRides = () => {
         <ThemedText style={styles.title}>Active Ride</ThemedText>
         <ThemedText style={styles.subtitle}>
           Available Seats: {availableSeats}/{vehicleCapacity}
+          {appWriteRouteId && ` • Synced ✅`}
+          {isSavingToAppWrite && ` • Syncing...`}
         </ThemedText>
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        {/* AppWrite Status */}
+        <View style={styles.appWriteStatus}>
+          <Ionicons 
+            name={appWriteRouteId ? "cloud-done" : "cloud-offline"} 
+            size={20} 
+            color={appWriteRouteId ? "#4CAF50" : "#ff9800"} 
+          />
+          <ThemedText style={styles.appWriteStatusText}>
+            {appWriteRouteId ? 'Route synced with server' : 'Connecting to server...'}
+          </ThemedText>
+          <ThemedButton 
+            onPress={handleManualSync}
+            style={styles.syncButton}
+            disabled={isSavingToAppWrite}
+          >
+            <Ionicons name="refresh" size={16} color="white" />
+            <ThemedText style={styles.syncButtonText}>Sync</ThemedText>
+          </ThemedButton>
+        </View>
+
         {/* Route Map */}
         <View style={styles.mapContainer}>
           <ThemedText style={styles.sectionTitle}>Current Route</ThemedText>
@@ -390,6 +501,39 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+  },
+  appWriteStatus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'white',
+    padding: 12,
+    borderRadius: 8,
+    marginBottom: 16,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+  },
+  appWriteStatusText: {
+    flex: 1,
+    marginLeft: 8,
+    fontSize: 14,
+    color: '#333',
+  },
+  syncButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#3045bdff',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 6,
+    gap: 4,
+  },
+  syncButtonText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '500',
   },
   setupContainer: {
     flex: 1,

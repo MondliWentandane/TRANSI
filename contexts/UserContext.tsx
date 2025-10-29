@@ -32,9 +32,10 @@ type UserContextType = {
 
 export const UserContext = createContext<UserContextType | null>(null);
 
-// ✅ NEW: AsyncStorage keys for persisting user role
+// ✅ UPDATED: AsyncStorage keys for persisting user data
 const USER_ROLE_KEY = 'user_role';
 const USER_DATA_KEY = 'user_data';
+const VEHICLE_INFO_KEY = 'vehicle_info';
 
 export function UserProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
@@ -53,7 +54,19 @@ export function UserProvider({ children }: { children: ReactNode }) {
         }
     };
 
-    // ✅ NEW: Save user role to AsyncStorage with user-specific key
+    // ✅ UPDATED: Get vehicle info from AsyncStorage
+    const getVehicleInfoFromStorage = async (userId: string): Promise<any> => {
+        try {
+            const key = `${VEHICLE_INFO_KEY}_${userId}`;
+            const savedVehicleInfo = await AsyncStorage.getItem(key);
+            return savedVehicleInfo ? JSON.parse(savedVehicleInfo) : undefined;
+        } catch (error) {
+            console.log('Error getting vehicle info from storage:', error);
+            return undefined;
+        }
+    };
+
+    // ✅ UPDATED: Save user role to AsyncStorage with user-specific key
     const saveUserRoleToStorage = async (userId: string, role: UserRole) => {
         try {
             const key = `${USER_ROLE_KEY}_${userId}`;
@@ -64,7 +77,18 @@ export function UserProvider({ children }: { children: ReactNode }) {
         }
     };
 
-    // ✅ NEW: Save user data to AsyncStorage
+    // ✅ UPDATED: Save vehicle info to AsyncStorage
+    const saveVehicleInfoToStorage = async (userId: string, vehicleInfo: any) => {
+        try {
+            const key = `${VEHICLE_INFO_KEY}_${userId}`;
+            await AsyncStorage.setItem(key, JSON.stringify(vehicleInfo));
+            console.log('💾 Saving vehicle info to storage for user:', userId, 'Info:', vehicleInfo);
+        } catch (error) {
+            console.log('Error saving vehicle info to storage:', error);
+        }
+    };
+
+    // ✅ UPDATED: Save user data to AsyncStorage
     const saveUserDataToStorage = async (userData: User) => {
         try {
             await AsyncStorage.setItem(USER_DATA_KEY, JSON.stringify(userData));
@@ -74,7 +98,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
         }
     };
 
-    // ✅ NEW: Get user data from AsyncStorage
+    // ✅ UPDATED: Get user data from AsyncStorage
     const getUserDataFromStorage = async (): Promise<User | null> => {
         try {
             const userData = await AsyncStorage.getItem(USER_DATA_KEY);
@@ -99,9 +123,10 @@ export function UserProvider({ children }: { children: ReactNode }) {
                 const userData = await account.get();
                 const savedUserData = await getUserDataFromStorage();
                 const userRole = await getUserRoleFromStorage(userData.$id);
+                const vehicleInfo = await getVehicleInfoFromStorage(userData.$id);
                 const isDriverApproved = checkDriverApproval(userData.$id);
                 
-                console.log('🔄 Session check - User ID:', userData.$id, 'Role from storage:', userRole);
+                console.log('🔄 Session check - User ID:', userData.$id, 'Role from storage:', userRole, 'Vehicle Info:', vehicleInfo);
                 
                 // Use saved user data if available and matches current user
                 if (savedUserData && savedUserData.id === userData.$id) {
@@ -116,6 +141,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
                         cellNo: userData.phone || '',
                         role: userRole,
                         isDriverApproved: isDriverApproved,
+                        vehicleInfo: vehicleInfo,
                     };
                     setUser(newUser);
                     await saveUserDataToStorage(newUser);
@@ -145,9 +171,10 @@ export function UserProvider({ children }: { children: ReactNode }) {
             await account.createEmailPasswordSession(email, password);
             const response = await account.get();
             const userRole = await getUserRoleFromStorage(response.$id);
+            const vehicleInfo = await getVehicleInfoFromStorage(response.$id);
             const isDriverApproved = checkDriverApproval(response.$id);
 
-            console.log('🔐 Login - User ID:', response.$id, 'Role from storage:', userRole);
+            console.log('🔐 Login - User ID:', response.$id, 'Role from storage:', userRole, 'Vehicle Info:', vehicleInfo);
 
             const userData: User = {
                 id: response.$id,
@@ -156,6 +183,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
                 cellNo: response.phone || '',
                 role: userRole,
                 isDriverApproved: isDriverApproved,
+                vehicleInfo: vehicleInfo,
             };
 
             setUser(userData);
@@ -206,6 +234,9 @@ export function UserProvider({ children }: { children: ReactNode }) {
             
             // Save driver role to storage immediately with user ID
             await saveUserRoleToStorage(userAccount.$id, 'driver');
+            
+            // Save vehicle info to storage
+            await saveVehicleInfoToStorage(userAccount.$id, vehicleInfo);
             
             await login(email, password);
             
@@ -259,6 +290,11 @@ export function UserProvider({ children }: { children: ReactNode }) {
         // If role is being updated, save it to storage
         if (updates.role) {
             await saveUserRoleToStorage(user.id, updates.role);
+        }
+        
+        // If vehicle info is being updated, save it to storage
+        if (updates.vehicleInfo) {
+            await saveVehicleInfoToStorage(user.id, updates.vehicleInfo);
         }
         
         await saveUserDataToStorage(updatedUser);

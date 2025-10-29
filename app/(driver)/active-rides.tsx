@@ -1,4 +1,3 @@
-// app/(driver)/active-rides.tsx
 import React, { useState, useEffect } from 'react';
 import { StyleSheet, View, ScrollView, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -21,17 +20,58 @@ const ActiveRides = () => {
   
   const { 
     plannedRoute, 
-    stops, 
     isRouteActive, 
     availableSeats, 
     vehicleCapacity,
-    finalDestination 
+    finalDestination,
+    pickupPoints
   } = useAppSelector(state => state.driverRoute);
 
   const [mapRegion, setMapRegion] = useState<any>(null);
 
+  // ✅ UPDATED: Get vehicle info from user context
+  const vehicleType = user?.vehicleInfo?.type || 'Not specified';
+  const vehicleNumber = user?.vehicleInfo?.number || 'Not specified';
+
   // Calculate current passengers based on available seats
   const currentPassengers = vehicleCapacity - availableSeats;
+
+  // ✅ UPDATED: Display route data to console when component mounts or data changes
+  useEffect(() => {
+    console.log('=== ACTIVE RIDES PAGE DATA ===');
+    console.log('Driver User:', {
+      id: user?.id,
+      name: user?.name,
+      email: user?.email,
+      role: user?.role,
+      isDriverApproved: user?.isDriverApproved,
+      vehicleInfo: user?.vehicleInfo
+    });
+    
+    console.log('Route Data for Appwrite (active_routes table):', {
+      driverId: user?.id || 'N/A',
+      driverName: user?.name || 'N/A',
+      vehicleType: vehicleType,
+      vehicleNumber: vehicleNumber,
+      capacity: vehicleCapacity,
+      availableSeats: availableSeats,
+      route: plannedRoute,
+      currentLocation: userLocation,
+      destination: finalDestination,
+      isActive: isRouteActive,
+      estimatedArrival: 'To be calculated',
+      pickupPoints: pickupPoints
+    });
+
+    console.log('Final Destination:', finalDestination);
+    console.log('Planned Route Coordinates:', plannedRoute);
+    console.log('Available Seats:', availableSeats, '/', vehicleCapacity);
+    console.log('Pickup Points:', pickupPoints);
+    console.log('User Location:', userLocation);
+    console.log('Vehicle Type:', vehicleType);
+    console.log('Vehicle Number:', vehicleNumber);
+    console.log('=== END ACTIVE RIDES DATA ===');
+  }, [user, plannedRoute, isRouteActive, availableSeats, vehicleCapacity, finalDestination, pickupPoints, userLocation, vehicleType, vehicleNumber]);
 
   // Update map region when route is active
   useEffect(() => {
@@ -66,27 +106,6 @@ const ActiveRides = () => {
     if (availableSeats > 0) {
       dispatch(updateAvailableSeats(availableSeats - 1));
     }
-  };
-
-  const handleStartRide = () => {
-    if (stops.length === 0) {
-      Alert.alert('No Stops', 'Please add stops to your route before starting');
-      return;
-    }
-    
-    Alert.alert(
-      'Start Ride',
-      'Are you ready to start this ride? Passengers will be notified.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Start Ride', 
-          onPress: () => {
-            refreshLocation();
-          }
-        }
-      ]
-    );
   };
 
   const handleRefreshLocation = async () => {
@@ -179,6 +198,23 @@ const ActiveRides = () => {
                   </View>
                 </Marker>
               )}
+
+              {/* Pickup Points */}
+              {pickupPoints.map((point, index) => (
+                <Marker
+                  key={index}
+                  coordinate={point.location}
+                  title={`Pickup: ${point.passengerName}`}
+                  description={`${point.passengersCount} passenger(s)`}
+                >
+                  <View style={styles.pickupMarker}>
+                    <Ionicons name="person" size={12} color="white" />
+                    <ThemedText style={styles.pickupMarkerText}>
+                      {point.passengersCount}
+                    </ThemedText>
+                  </View>
+                </Marker>
+              ))}
             </MapView>
           ) : (
             <GoogleMapComponent
@@ -188,6 +224,52 @@ const ActiveRides = () => {
             />
           )}
         </View>
+
+        {/* Vehicle Information */}
+        <View style={styles.vehicleInfo}>
+          <ThemedText style={styles.sectionTitle}>Vehicle Information</ThemedText>
+          <View style={styles.infoItem}>
+            <Ionicons name="car-sport" size={20} color="#3045bdff" />
+            <View style={styles.infoText}>
+              <ThemedText style={styles.infoLabel}>Vehicle Type</ThemedText>
+              <ThemedText style={styles.infoValue}>{vehicleType}</ThemedText>
+            </View>
+          </View>
+          <View style={styles.infoItem}>
+            <Ionicons name="document-text" size={20} color="#3045bdff" />
+            <View style={styles.infoText}>
+              <ThemedText style={styles.infoLabel}>Vehicle Number</ThemedText>
+              <ThemedText style={styles.infoValue}>{vehicleNumber}</ThemedText>
+            </View>
+          </View>
+          <View style={styles.infoItem}>
+            <Ionicons name="people" size={20} color="#3045bdff" />
+            <View style={styles.infoText}>
+              <ThemedText style={styles.infoLabel}>Vehicle Capacity</ThemedText>
+              <ThemedText style={styles.infoValue}>{vehicleCapacity} passengers</ThemedText>
+            </View>
+          </View>
+        </View>
+
+        {/* Pickup Points List */}
+        {pickupPoints.length > 0 && (
+          <View style={styles.pickupPointsSection}>
+            <ThemedText style={styles.sectionTitle}>Scheduled Pickups</ThemedText>
+            {pickupPoints.map((point, index) => (
+              <View key={index} style={styles.pickupPointItem}>
+                <Ionicons name="person-circle-outline" size={24} color="#3045bdff" />
+                <View style={styles.pickupPointInfo}>
+                  <ThemedText style={styles.passengerName}>
+                    {point.passengerName}
+                  </ThemedText>
+                  <ThemedText style={styles.passengerCount}>
+                    {point.passengersCount} passenger(s)
+                  </ThemedText>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
 
         {/* Seat Management */}
         <View style={styles.seatManagement}>
@@ -342,7 +424,7 @@ const styles = StyleSheet.create({
     color: '#333',
   },
   map: {
-    height: 200,
+    height: 250,
     borderRadius: 12,
     overflow: 'hidden',
   },
@@ -363,6 +445,65 @@ const styles = StyleSheet.create({
     borderColor: 'white',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  pickupMarker: {
+    backgroundColor: '#FF9800',
+    padding: 6,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: 'white',
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 2,
+  },
+  pickupMarkerText: {
+    color: 'white',
+    fontSize: 10,
+    fontWeight: 'bold',
+  },
+  vehicleInfo: {
+    backgroundColor: 'white',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 20,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+  },
+  pickupPointsSection: {
+    backgroundColor: 'white',
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 20,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+  },
+  pickupPointItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f0f0f0',
+  },
+  pickupPointInfo: {
+    marginLeft: 12,
+    flex: 1,
+  },
+  passengerName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+  },
+  passengerCount: {
+    fontSize: 14,
+    color: '#666',
+    marginTop: 2,
   },
   seatManagement: {
     backgroundColor: 'white',

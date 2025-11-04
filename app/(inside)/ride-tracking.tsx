@@ -129,7 +129,7 @@ const RideTracking = () => {
         {/* Accepted Requests */}
         {acceptedRequests.length > 0 && (
           <View style={styles.section}>
-            <ThemedText style={styles.sectionTitle}>✅ Accepted Rides</ThemedText>
+            <ThemedText style={styles.sectionTitle}>Accepted Rides</ThemedText>
             {acceptedRequests.map((request) => {
               const statusConfig = getStatusConfig(request.status);
               return (
@@ -193,7 +193,7 @@ const RideTracking = () => {
         {/* Pending Requests */}
         {pendingRequests.length > 0 && (
           <View style={styles.section}>
-            <ThemedText style={styles.sectionTitle}>⏳ Pending Requests</ThemedText>
+            <ThemedText style={styles.sectionTitle}>Pending Requests</ThemedText>
             {pendingRequests.map((request) => {
               const statusConfig = getStatusConfig(request.status);
               return (
@@ -201,7 +201,7 @@ const RideTracking = () => {
                   <View style={styles.requestHeader}>
                     <View>
                       <ThemedText style={styles.driverName}>
-                        Waiting for {request.driverId || 'driver'} to respond
+                        Waiting for { 'driver'} to respond
                       </ThemedText>
                       <ThemedText style={styles.timeAgo}>
                         {formatTimeAgo(request.$createdAt)}

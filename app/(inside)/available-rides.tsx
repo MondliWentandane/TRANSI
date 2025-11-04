@@ -77,9 +77,9 @@ const AvailableRides = () => {
       }));
 
       setDrivers(driversWithFare);
-      console.log('✅ Found', driversWithFare.length, 'available drivers');
+      console.log('Found', driversWithFare.length, 'available drivers');
     } catch (error) {
-      console.error('❌ Error fetching drivers:', error);
+      console.error('Error fetching drivers:', error);
       Alert.alert('Error', 'Failed to load available drivers');
     } finally {
       setLoading(false);
@@ -165,7 +165,7 @@ const AvailableRides = () => {
                 ]
               );
             } catch (error) {
-              console.error('❌ Error creating ride request:', error);
+              console.error('Error creating ride request:', error);
               Alert.alert('Error', 'Failed to send ride request. Please try again.');
             } finally {
               setRequestingRide(false);

@@ -187,8 +187,8 @@ const BookingPg = () => {
               <Ionicons name='location-sharp' size={31} color="#3045bdff"/>
             </ThemedView>
             <ThemedView style={styles.destWords}>
-              <ThemedText style={[{fontSize: 20, marginTop: 1}]}>Selected Destination</ThemedText>
-              <ThemedText style={[{fontSize: 14, marginTop: 1}]}>{destination.address}</ThemedText>
+              <ThemedText style={[{fontSize: 20, marginTop: 1, color: "#000000ff"}]}>Selected Destination</ThemedText>
+              <ThemedText style={[{fontSize: 14, marginTop: 1, color: "#000000ff"}]}>{destination.address}</ThemedText>
             </ThemedView>
             
             <ThemedButton onPress={handleFindRides} style={styles.findRidesButton}>
@@ -209,7 +209,7 @@ const BookingPg = () => {
 
         {/* Suggested Destinations - Province-specific cities and popular places */}
         <ThemedView style={styles.rowFour}>
-          <ThemedText style={[{fontSize: 22, marginTop: 3}]}>Suggested Destinations</ThemedText>
+          <ThemedText style={[{fontSize: 22, marginTop: 1}]}>Suggested Destinations</ThemedText>
         </ThemedView>
         <ThemedView style={styles.horizontalLine} />
         <ThemedView style={styles.rowFive}>
@@ -354,6 +354,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 17,
     backgroundColor: "#fdfdfdff",
+    color: '#0c0b0bff',
   },
   loadingIndicator: {
     marginLeft: 10,

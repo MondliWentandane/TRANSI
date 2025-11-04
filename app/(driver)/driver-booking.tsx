@@ -389,6 +389,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 17,
     backgroundColor: "#fdfdfdff",
+    color: "#000000ff"
   },
   loadingIndicator: {
     marginLeft: 10,

@@ -3,8 +3,8 @@ export const Colors ={
     warning: "#cc475a",
 
     dark:{
-        text: "#fffefeff",
-        title: "#fff",
+        text: "#fdfdfdff",
+        title: "#ffffffff",
         background: "#14025eff",
         navBackground: "#201e2b",
         iconColor: "#9591a5",

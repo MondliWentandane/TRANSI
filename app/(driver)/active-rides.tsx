@@ -60,7 +60,7 @@ const ActiveRides = () => {
         estimatedArrival: calculateETA(),
       };
 
-      console.log('💾 Attempting to save to AppWrite...', {
+      console.log('Attempting to save to AppWrite...', {
         driverId: user.id,
         driverName: user.name,
         vehicleType: vehicleType,
@@ -70,13 +70,13 @@ const ActiveRides = () => {
       const result = await driverRouteService.createOrUpdateRoute(routeData);
       setAppWriteRouteId(result.$id);
       
-      console.log('✅ Successfully saved to AppWrite! Route ID:', result.$id);
+      console.log('Successfully saved to AppWrite! Route ID:', result.$id);
       
     } catch (error) {
-      console.error('❌ Failed to save to AppWrite:', error);
+      console.error('Failed to save to AppWrite:', error);
       Alert.alert(
-        'Sync Error', 
-        'Could not sync route data with server. Please check your connection.',
+        'Error', 
+        'Please check your connection.',
         [{ text: 'OK' }]
       );
     } finally {
@@ -185,7 +185,7 @@ const ActiveRides = () => {
   const handleManualSync = async () => {
     if (isRouteActive) {
       await saveRouteToAppWrite();
-      Alert.alert('Sync Complete', 'Route data synced with server.');
+      Alert.alert('Complete', 'All your routes are safely saved online and up-to-date.');
     }
   };
 
@@ -200,7 +200,7 @@ const ActiveRides = () => {
         </View>
 
         <View style={styles.setupContainer}>
-          <Ionicons name="car-outline" size={64} color="#ccc" />
+          <Ionicons name="car-outline" size={64} color="#585757ff" />
           <ThemedText style={styles.setupTitle}>No Active Ride</ThemedText>
           <ThemedText style={styles.setupText}>
             Set up your route and start accepting passengers
@@ -210,7 +210,7 @@ const ActiveRides = () => {
             onPress={() => router.push('/(driver)/route-setup')}
             style={styles.setupButton}
           >
-            <ThemedText>Set Up Route</ThemedText>
+            <ThemedText style={{fontSize: 17}}>Set Up Route</ThemedText>
           </ThemedButton>
         </View>
       </ThemedView>
@@ -223,8 +223,8 @@ const ActiveRides = () => {
         <ThemedText style={styles.title}>Active Ride</ThemedText>
         <ThemedText style={styles.subtitle}>
           Available Seats: {availableSeats}/{vehicleCapacity}
-          {appWriteRouteId && ` • Synced ✅`}
-          {isSavingToAppWrite && ` • Syncing...`}
+          {appWriteRouteId && ` • Successfully`}
+          {isSavingToAppWrite && ` • Loading...`}
         </ThemedText>
       </View>
 
@@ -249,7 +249,7 @@ const ActiveRides = () => {
             color={appWriteRouteId ? "#4CAF50" : "#ff9800"} 
           />
           <ThemedText style={styles.appWriteStatusText}>
-            {appWriteRouteId ? 'Route synced with server' : 'Connecting to server...'}
+            {appWriteRouteId ? 'Route successfully saved' : 'Connecting to server...'}
           </ThemedText>
           <ThemedButton 
             onPress={handleManualSync}
@@ -257,7 +257,7 @@ const ActiveRides = () => {
             disabled={isSavingToAppWrite}
           >
             <Ionicons name="refresh" size={16} color="white" />
-            <ThemedText style={styles.syncButtonText}>Sync</ThemedText>
+            <ThemedText style={styles.syncButtonText}>Refresh</ThemedText>
           </ThemedButton>
         </View>
 
@@ -495,10 +495,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: 'bold',
+    color: '#2c2c2cff',
   },
   subtitle: {
     fontSize: 16,
-    color: '#666',
+    color: '#2c2c2cff',
     marginTop: 5,
   },
   content: {
@@ -569,10 +570,11 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     marginTop: 16,
     marginBottom: 8,
+    color: '#333',
   },
   setupText: {
     fontSize: 16,
-    color: '#666',
+    color: '#030303ff',
     textAlign: 'center',
     marginBottom: 20,
   },
@@ -603,7 +605,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   markerCurrent: {
-    backgroundColor: '#4CAF50',
+    backgroundColor: '#0f189cff',
     padding: 8,
     borderRadius: 20,
     borderWidth: 3,
@@ -612,7 +614,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   markerDestination: {
-    backgroundColor: '#ff4444',
+    backgroundColor: '#03c212ff',
     padding: 8,
     borderRadius: 20,
     borderWidth: 3,
@@ -621,7 +623,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   pickupMarker: {
-    backgroundColor: '#FFA500',
+    backgroundColor: '#fcd00cff',
     padding: 8,
     borderRadius: 16,
     borderWidth: 3,

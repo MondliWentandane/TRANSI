@@ -410,10 +410,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: 'bold',
+    color: '#2e2e2eff',
   },
   subtitle: {
     fontSize: 16,
-    color: '#666',
+    color: '#050505ff',
     marginTop: 5,
   },
   form: {
@@ -426,6 +427,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     marginBottom: 8,
+    color: '#050505ff',
   },
   input: {
     backgroundColor: 'white',
@@ -433,6 +435,7 @@ const styles = StyleSheet.create({
     padding: 12,
     borderWidth: 1,
     borderColor: '#e0e0e0',
+    color: '#050505ff',
   },
   searchContainer: {
     position: 'relative',
@@ -447,6 +450,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#e0e0e0',
     paddingRight: 40,
+    color: '#050505ff',
   },
   loadingIndicator: {
     position: 'absolute',
@@ -513,7 +517,7 @@ const styles = StyleSheet.create({
   },
   quickSuggestionsLabel: {
     fontSize: 14,
-    color: '#666',
+    color: '#181717ff',
     marginBottom: 6,
   },
   quickSuggestionsRow: {
@@ -568,13 +572,15 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: 'bold',
     marginBottom: 10,
+    color: '#050505ff',
   },
   mapPreview: {
     height: 200,
+    
   },
   mapNote: {
     fontSize: 12,
-    color: '#666',
+    color: '#0f0f0fff',
     marginTop: 8,
     textAlign: 'center',
     fontStyle: 'italic',

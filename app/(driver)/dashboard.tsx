@@ -29,23 +29,23 @@ const DriverDashboard = () => {
 
       <ThemedView style={styles.statsContainer}>
         <ThemedText style={styles.statsTitle}>Today's Stats</ThemedText>
-        <ThemedText>Rides Completed: 0</ThemedText>
-        <ThemedText>Earnings: R0.00</ThemedText>
-        <ThemedText>Rating: N/A</ThemedText>
+        <ThemedText style={styles.textSt}>Rides Completed: 0</ThemedText>
+        <ThemedText style={styles.textSt}>Earnings: R0.00</ThemedText>
+        <ThemedText style={styles.textSt}>Rating: N/A</ThemedText>
       </ThemedView>
 
       <ThemedButton 
         onPress={() => router.push('/(driver)/active-rides')}
         style={styles.actionButton}
       >
-        <ThemedText>View Active Rides</ThemedText>
+        <ThemedText style={{fontSize: 16}}>View Active Rides</ThemedText>
       </ThemedButton>
 
       <ThemedButton 
         onPress={handleSwitchToPassenger}
         style={styles.switchButton}
       >
-        <ThemedText>Book a Ride as Passenger</ThemedText>
+        <ThemedText style={{fontSize: 16}}>Book a Ride as Passenger</ThemedText>
       </ThemedButton>
     </ThemedView>
   );
@@ -61,6 +61,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     marginBottom: 20,
     textAlign: 'center',
+    color: '#000000ff',
   },
   pendingApproval: {
     backgroundColor: '#fff3cd',
@@ -75,23 +76,29 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   statsContainer: {
-    backgroundColor: '#2641da5b',
+    backgroundColor: '#2641da9a',
     padding: 15,
     borderRadius: 8,
     marginBottom: 20,
+    
+  },
+  textSt:{
+    fontSize: 18,
   },
   statsTitle: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: 'bold',
     marginBottom: 10,
   },
   actionButton: {
     marginBottom: 10,
-    alignItems: "center"
+    alignItems: "center",
+    fontSize: 18,
   },
   switchButton: {
     backgroundColor: '#6c757d',
-    alignItems: "center"
+    alignItems: "center",
+    fontSize: 18,
   },
 });
 

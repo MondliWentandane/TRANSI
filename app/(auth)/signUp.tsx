@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
     fontSize: 14 
 },
   inputFields: {
-
+    color: "#000000ff"
   },
   innerContent: { 
     width: "75%", 

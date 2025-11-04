@@ -334,7 +334,7 @@ const RideRequests = () => {
 
                 <View style={styles.requestDetails}>
                   <View style={styles.locationRow}>
-                    <Ionicons name="location" size={18} color="#999" />
+                    <Ionicons name="location" size={18} color="#0a0a0aff" />
                     <View style={styles.locationInfo}>
                       <ThemedText style={styles.locationText} numberOfLines={1}>
                         {request.pickupLocation.address}
@@ -373,10 +373,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: 'bold',
+    color: '#030303ff',
   },
   subtitle: {
     fontSize: 16,
-    color: '#666',
+    color: '#000000ff',
     marginTop: 5,
   },
   loadingContainer: {
@@ -441,11 +442,11 @@ const styles = StyleSheet.create({
   passengerName: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#000000ff',
   },
   timeAgo: {
     fontSize: 12,
-    color: '#999',
+    color: '#0c0b0bff',
     marginTop: 2,
   },
   statusBadge: {
@@ -474,7 +475,7 @@ const styles = StyleSheet.create({
   },
   locationLabel: {
     fontSize: 12,
-    color: '#999',
+    color: '#000000ff',
     marginBottom: 2,
   },
   locationText: {

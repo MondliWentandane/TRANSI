@@ -166,7 +166,7 @@ const styles= StyleSheet.create({
         color: "#d9edffff",
         borderColor: "#d9edffff"
     },inputFields:{
-        
+        color: "#000000ff",
     },
     innerContent: {
     width: "75%",

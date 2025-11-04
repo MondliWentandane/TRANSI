@@ -1,11 +1,11 @@
-import React, { useEffect } from 'react'
-import { Text, StyleSheet, View, ImageBackground, ActivityIndicator } from 'react-native'
-import Logo from '@/components/Logo'
-import BGimg from '../assets/img/road.png'
-import { Link, router } from 'expo-router'
-import { useUser } from '@/hooks/useUser'
-import ThemedButton from '@/components/ThemedButton'
-import ThemedText from '@/components/ThemedText'
+import React, { useEffect } from 'react';
+import { Text, StyleSheet, View, ImageBackground, ActivityIndicator } from 'react-native';
+import Logo from '@/components/Logo';
+import BGimg from '../assets/img/road.png';
+import { Link, router } from 'expo-router';
+import { useUser } from '@/hooks/useUser';
+import ThemedButton from '@/components/ThemedButton';
+import ThemedText from '@/components/ThemedText';
 
 export default function Home() {
   const { user, loading } = useUser();
@@ -130,15 +130,15 @@ const styles = StyleSheet.create({
       paddingHorizontal: 20,
     },
     welcomeTitle: {
-      fontSize: 30, 
-      color: "rgba(190, 21, 190, 0.2)", 
+      fontSize: 30,
+      color: "rgba(255, 255, 255, 1)", 
       textAlign: "center",
       marginBottom: 15,
       fontWeight: 'bold',
     },
     welcomeSubtitle: {
       fontSize: 18, 
-      color: "#e3e3e3", 
+      color: "#fffefeff", 
       textAlign: "center",
       lineHeight: 24,
     },
@@ -156,13 +156,14 @@ const styles = StyleSheet.create({
         textAlign: 'center',
     },
     topSection: {
-        flex: 2.5,      
+        flex: 2.5,  
         display: "flex",
         flexDirection: "column",
         gap: 150,
-        alignContent:"center", 
+        alignContent:"center",
         textAlign: "center",
         justifyContent: 'center',
+        filter: "brightness(80%)"
     },
     bottomSection: {
         flex: 1, 
@@ -170,6 +171,7 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         alignItems: "center",
         gap: 15,
+        filter: "brightness(80%)"
     },
     logoSt:{
         width: "100%",

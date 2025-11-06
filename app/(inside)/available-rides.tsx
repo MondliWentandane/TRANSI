@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { StyleSheet, View, ScrollView, Pressable, Alert, RefreshControl } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { StyleSheet, View, ScrollView, Alert, RefreshControl, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAppSelector } from '@/store/hooks';
 import ThemedView from '@/components/ThemedView';
@@ -10,6 +10,8 @@ import { driverRouteService } from '@/lib/driverRouteService';
 import { rideRequestService } from '@/lib/rideRequestService';
 import { useUser } from '@/hooks/useUser';
 import { useLocation } from '@/hooks/useLocation';
+import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
+import { Coordinate } from '@/types/ride';
 
 interface AvailableDriver {
   $id: string;
@@ -29,6 +31,7 @@ interface AvailableDriver {
     latitude: number;
     longitude: number;
   };
+  route: Coordinate[];
   estimatedArrival: number;
   fare: number;
 }
@@ -44,6 +47,12 @@ const AvailableRides = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [requestingRide, setRequestingRide] = useState(false);
+  
+  // New state for pickup point selection
+  const [showRouteMap, setShowRouteMap] = useState(false);
+  const [selectedPickupPoint, setSelectedPickupPoint] = useState<Coordinate | null>(null);
+  const [mapRegion, setMapRegion] = useState<any>(null);
+  const mapRef = useRef<MapView>(null);
 
   useEffect(() => {
     if (destination) {
@@ -58,10 +67,9 @@ const AvailableRides = () => {
       setLoading(true);
       const routes = await driverRouteService.getRoutesByDestination(
         { latitude: destination.latitude, longitude: destination.longitude },
-        50 // 50km radius
+        50
       );
 
-      // Calculate fare for each driver
       const driversWithFare = routes.map(route => ({
         $id: route.driverId,
         driverId: route.driverId,
@@ -72,14 +80,15 @@ const AvailableRides = () => {
         availableSeats: route.availableSeats,
         currentLocation: route.currentLocation,
         destination: route.destination,
+        route: route.route,
         estimatedArrival: route.estimatedArrival || 15,
         fare: calculateFare(route.currentLocation, destination),
       }));
 
       setDrivers(driversWithFare);
-      console.log('Found', driversWithFare.length, 'available drivers');
+      console.log('✅ Found', driversWithFare.length, 'available drivers');
     } catch (error) {
-      console.error('Error fetching drivers:', error);
+      console.error('❌ Error fetching drivers:', error);
       Alert.alert('Error', 'Failed to load available drivers');
     } finally {
       setLoading(false);
@@ -93,7 +102,6 @@ const AvailableRides = () => {
   };
 
   const calculateFare = (driverLocation: { latitude: number; longitude: number }, dest: any): number => {
-    // Simple fare calculation based on distance
     const distance = calculateDistance(
       driverLocation.latitude,
       driverLocation.longitude,
@@ -101,8 +109,8 @@ const AvailableRides = () => {
       dest.longitude
     );
     
-    const baseFare = 15; // R15 base fare
-    const perKmRate = 8; // R8 per km
+    const baseFare = 15;
+    const perKmRate = 8;
     return Math.round(baseFare + (distance * perKmRate));
   };
 
@@ -120,6 +128,101 @@ const AvailableRides = () => {
 
   const handleSelectDriver = (driver: AvailableDriver) => {
     setSelectedDriver(driver);
+    setShowRouteMap(false);
+    setSelectedPickupPoint(null);
+  };
+
+  const handleViewRoute = () => {
+    if (!selectedDriver) return;
+    
+    setShowRouteMap(true);
+    
+    // Calculate map region to fit the route
+    const coordinates = selectedDriver.route;
+    if (coordinates.length > 0) {
+      const latitudes = coordinates.map(coord => coord.latitude);
+      const longitudes = coordinates.map(coord => coord.longitude);
+      
+      const minLat = Math.min(...latitudes);
+      const maxLat = Math.max(...latitudes);
+      const minLng = Math.min(...longitudes);
+      const maxLng = Math.max(...longitudes);
+
+      const region = {
+        latitude: (minLat + maxLat) / 2,
+        longitude: (minLng + maxLng) / 2,
+        latitudeDelta: Math.max((maxLat - minLat) * 1.5, 0.05),
+        longitudeDelta: Math.max((maxLng - minLng) * 1.5, 0.05),
+      };
+      
+      setMapRegion(region);
+      
+      // Animate to region after a short delay
+      setTimeout(() => {
+        mapRef.current?.animateToRegion(region, 1000);
+      }, 100);
+    }
+  };
+
+  const handleMapPress = (event: any) => {
+    const { coordinate } = event.nativeEvent;
+    
+    // Find the closest point on the route
+    if (selectedDriver) {
+      const closestPoint = findClosestPointOnRoute(coordinate, selectedDriver.route);
+      setSelectedPickupPoint(closestPoint);
+      
+      Alert.alert(
+        'Pickup Point Selected',
+        'This is where the driver will pick you up along their route.',
+        [{ text: 'OK' }]
+      );
+    }
+  };
+
+  const findClosestPointOnRoute = (
+    point: Coordinate, 
+    route: Coordinate[]
+  ): Coordinate => {
+    let closestPoint = route[0];
+    let minDistance = calculateDistance(
+      point.latitude, 
+      point.longitude, 
+      route[0].latitude, 
+      route[0].longitude
+    );
+
+    route.forEach(routePoint => {
+      const distance = calculateDistance(
+        point.latitude,
+        point.longitude,
+        routePoint.latitude,
+        routePoint.longitude
+      );
+      
+      if (distance < minDistance) {
+        minDistance = distance;
+        closestPoint = routePoint;
+      }
+    });
+
+    return closestPoint;
+  };
+
+  const calculateETAToPickup = (
+    driverLocation: Coordinate,
+    pickupPoint: Coordinate
+  ): number => {
+    const distance = calculateDistance(
+      driverLocation.latitude,
+      driverLocation.longitude,
+      pickupPoint.latitude,
+      pickupPoint.longitude
+    );
+    
+    // Assume average speed of 40 km/h
+    const timeInMinutes = Math.round((distance / 40) * 60);
+    return Math.max(5, timeInMinutes);
   };
 
   const handleConfirmRide = async () => {
@@ -128,9 +231,20 @@ const AvailableRides = () => {
       return;
     }
 
+    if (!selectedPickupPoint) {
+      Alert.alert(
+        'Select Pickup Point',
+        'Please tap on the map to select where you want to be picked up along the driver\'s route.',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
+
+    const eta = calculateETAToPickup(selectedDriver.currentLocation, selectedPickupPoint);
+
     Alert.alert(
       'Confirm Ride Request',
-      `Send ride request to ${selectedDriver.driverName}?\n\nVehicle: ${selectedDriver.vehicleType} (${selectedDriver.vehicleNumber})\nFare: R${selectedDriver.fare.toFixed(2)}`,
+      `Driver: ${selectedDriver.driverName}\nVehicle: ${selectedDriver.vehicleType} (${selectedDriver.vehicleNumber})\nFare: R${selectedDriver.fare.toFixed(2)}\nEstimated pickup time: ${eta} minutes\n\nSend this ride request?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -139,16 +253,15 @@ const AvailableRides = () => {
             try {
               setRequestingRide(true);
 
-              // Create ride request
               await rideRequestService.createRideRequest({
                 passengerId: user.id,
                 passengerName: user.name,
                 driverId: selectedDriver.driverId,
                 pickupLocation: {
-                  name: 'Your Location',
-                  address: 'Current Location',
-                  latitude: userLocation.latitude,
-                  longitude: userLocation.longitude,
+                  name: 'Pickup Point',
+                  address: 'On route',
+                  latitude: selectedPickupPoint.latitude,
+                  longitude: selectedPickupPoint.longitude,
                 },
                 destination: destination,
                 fare: selectedDriver.fare,
@@ -165,7 +278,7 @@ const AvailableRides = () => {
                 ]
               );
             } catch (error) {
-              console.error('Error creating ride request:', error);
+              console.error('❌ Error creating ride request:', error);
               Alert.alert('Error', 'Failed to send ride request. Please try again.');
             } finally {
               setRequestingRide(false);
@@ -182,7 +295,7 @@ const AvailableRides = () => {
     return `${minutes} mins`;
   };
 
-  if (loading) {
+  if (loading && !refreshing) {
     return (
       <ThemedView style={styles.container}>
         <View style={styles.header}>
@@ -193,6 +306,121 @@ const AvailableRides = () => {
         </View>
         <View style={styles.loadingContainer}>
           <ThemedText>Loading available drivers...</ThemedText>
+        </View>
+      </ThemedView>
+    );
+  }
+
+  // Show route map when driver is selected and view route is clicked
+  if (showRouteMap && selectedDriver) {
+    return (
+      <ThemedView style={styles.container}>
+        <View style={styles.header}>
+          <Pressable onPress={() => setShowRouteMap(false)} style={styles.backButton}>
+            <Ionicons name="arrow-back" size={24} color="#333" />
+          </Pressable>
+          <ThemedText style={styles.headerTitle}>Select Pickup Point</ThemedText>
+        </View>
+
+        <View style={styles.instructionsContainer}>
+          <Ionicons name="information-circle" size={20} color="#3045bdff" />
+          <ThemedText style={styles.instructionsText}>
+            Tap anywhere on the route to select your pickup point
+          </ThemedText>
+        </View>
+
+        <MapView
+          ref={mapRef}
+          style={styles.map}
+          initialRegion={mapRegion}
+          onPress={handleMapPress}
+          provider={PROVIDER_GOOGLE}
+        >
+          {/* Driver's Route */}
+          <Polyline
+            coordinates={selectedDriver.route}
+            strokeColor="#3045bdff"
+            strokeWidth={4}
+            lineCap="round"
+            lineJoin="round"
+          />
+
+          {/* Driver's Current Location */}
+          <Marker
+            coordinate={selectedDriver.currentLocation}
+            title="Driver Location"
+            description={selectedDriver.driverName}
+          >
+            <View style={styles.driverMarker}>
+              <Ionicons name="car" size={20} color="white" />
+            </View>
+          </Marker>
+
+          {/* Driver's Destination */}
+          <Marker
+            coordinate={{
+              latitude: selectedDriver.destination.latitude,
+              longitude: selectedDriver.destination.longitude,
+            }}
+            title="Driver's Destination"
+            description={selectedDriver.destination.name}
+          >
+            <View style={styles.destinationMarker}>
+              <Ionicons name="flag" size={16} color="white" />
+            </View>
+          </Marker>
+
+          {/* Selected Pickup Point */}
+          {selectedPickupPoint && (
+            <Marker
+              coordinate={selectedPickupPoint}
+              title="Your Pickup Point"
+              description="Driver will pick you up here"
+            >
+              <View style={styles.pickupMarker}>
+                <Ionicons name="person" size={20} color="white" />
+              </View>
+            </Marker>
+          )}
+        </MapView>
+
+        {/* Pickup Point Info */}
+        {selectedPickupPoint && (
+          <View style={styles.pickupInfoContainer}>
+            <View style={styles.pickupInfoRow}>
+              <Ionicons name="location" size={20} color="#4CAF50" />
+              <ThemedText style={styles.pickupInfoText}>
+                Pickup point selected on route
+              </ThemedText>
+            </View>
+            <View style={styles.pickupInfoRow}>
+              <Ionicons name="time" size={20} color="#3045bdff" />
+              <ThemedText style={styles.pickupInfoText}>
+                ETA: {formatETA(calculateETAToPickup(selectedDriver.currentLocation, selectedPickupPoint))}
+              </ThemedText>
+            </View>
+          </View>
+        )}
+
+        {/* Confirm Button */}
+        <View style={styles.confirmContainer}>
+          <ThemedButton 
+            style={[
+              styles.confirmButton, 
+              (!selectedPickupPoint || requestingRide) && styles.confirmButtonDisabled
+            ]} 
+            onPress={handleConfirmRide}
+            disabled={!selectedPickupPoint || requestingRide}
+          >
+            <ThemedText style={styles.confirmButtonText}>
+              {requestingRide 
+                ? 'Sending Request...' 
+                : selectedPickupPoint 
+                  ? `Confirm Ride - R${selectedDriver.fare.toFixed(2)}` 
+                  : 'Select Pickup Point First'
+              }
+            </ThemedText>
+          </ThemedButton>
         </View>
       </ThemedView>
     );
@@ -299,16 +527,16 @@ const AvailableRides = () => {
         )}
       </ScrollView>
 
-      {/* Confirm Ride Button */}
+      {/* View Route Button */}
       {selectedDriver && (
         <View style={styles.confirmContainer}>
           <ThemedButton 
-            style={[styles.confirmButton, requestingRide && styles.confirmButtonDisabled]} 
-            onPress={handleConfirmRide}
-            disabled={requestingRide}
+            style={styles.viewRouteButton} 
+            onPress={handleViewRoute}
           >
+            <Ionicons name="map" size={20} color="white" />
             <ThemedText style={styles.confirmButtonText}>
-              {requestingRide ? 'Sending Request...' : `Request Ride - R${selectedDriver.fare.toFixed(2)}`}
+              View Route & Select Pickup Point
             </ThemedText>
           </ThemedButton>
         </View>
@@ -343,6 +571,87 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  instructionsContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E3F2FD',
+    padding: 12,
+    marginHorizontal: 16,
+    marginTop: 8,
+    borderRadius: 8,
+    gap: 8,
+  },
+  instructionsText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#1976D2',
+    fontWeight: '500',
+  },
+  map: {
+    flex: 1,
+    margin: 16,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  driverMarker: {
+    backgroundColor: '#4CAF50',
+    padding: 8,
+    borderRadius: 20,
+    borderWidth: 3,
+    borderColor: 'white',
+    elevation: 5,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 3,
+  },
+  destinationMarker: {
+    backgroundColor: '#ff4444',
+    padding: 8,
+    borderRadius: 20,
+    borderWidth: 3,
+    borderColor: 'white',
+    elevation: 5,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 3,
+  },
+  pickupMarker: {
+    backgroundColor: '#FFA500',
+    padding: 10,
+    borderRadius: 25,
+    borderWidth: 3,
+    borderColor: 'white',
+    elevation: 5,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 3,
+  },
+  pickupInfoContainer: {
+    backgroundColor: 'white',
+    padding: 16,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    borderRadius: 12,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+  },
+  pickupInfoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+    gap: 8,
+  },
+  pickupInfoText: {
+    fontSize: 14,
+    color: '#333',
+    fontWeight: '500',
   },
   destinationInfo: {
     flexDirection: 'row',
@@ -495,6 +804,18 @@ const styles = StyleSheet.create({
   confirmButton: {
     backgroundColor: '#3045bdff',
     borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  viewRouteButton: {
+    backgroundColor: '#4CAF50',
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
   confirmButtonDisabled: {
     backgroundColor: '#999',
@@ -502,7 +823,7 @@ const styles = StyleSheet.create({
   },
   confirmButtonText: {
     color: 'white',
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: 'bold',
     textAlign: 'center',
   },

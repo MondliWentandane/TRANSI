@@ -310,21 +310,22 @@ const ActiveRides = () => {
               )}
 
               {/* Pickup Points with Yellow Markers */}
-              {pickupPoints.map((point, index) => (
-                <Marker
-                  key={index}
-                  coordinate={point.location}
-                  title={`Pickup: ${point.passengerName}`}
-                  description={`${point.passengersCount} passenger(s)`}
-                >
-                  <View style={styles.pickupMarker}>
-                    <Ionicons name="person" size={12} color="white" />
-                    <ThemedText style={styles.pickupMarkerText}>
-                      {point.passengersCount}
-                    </ThemedText>
-                  </View>
-                </Marker>
-              ))}
+            {pickupPoints.map((point, index) => (
+              <Marker
+                key={`pickup-${index}-${point.passengerId}`}
+                coordinate={point.location}
+                title={`Pickup: ${point.passengerName}`}
+                description={`${point.passengersCount} passenger(s)`}
+                anchor={{ x: 0.5, y: 0.5 }}
+              >
+                <View style={styles.pickupMarker}>
+                  <Ionicons name="person" size={12} color="white" />
+                  <ThemedText style={styles.pickupMarkerText}>
+                    {point.passengersCount}
+                  </ThemedText>
+                </View>
+              </Marker>
+            ))}
             </MapView>
           ) : (
             <View style={styles.mapPlaceholder}>

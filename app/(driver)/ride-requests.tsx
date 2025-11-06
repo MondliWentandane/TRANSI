@@ -7,6 +7,7 @@ import ThemedButton from '@/components/ThemedButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useUser } from '@/hooks/useUser';
 import { rideRequestService } from '@/lib/rideRequestService';
+import { driverRouteService } from '@/lib/driverRouteService'; // ✅ ADDED
 import { useAppDispatch } from '@/store/hooks';
 import { addPickupPoint } from '@/store/slices/driverRouteSlice';
 
@@ -81,7 +82,18 @@ const RideRequests = () => {
               // Update request status to accepted
               await rideRequestService.updateRequestStatus(request.$id, 'accepted');
 
-              // Add pickup point to driver's route in Redux
+              // ✅ Add pickup point to driver's route in AppWrite
+              await driverRouteService.addPickupPointToRoute(user?.id || '', {
+                location: {
+                  latitude: request.pickupLocation.latitude,
+                  longitude: request.pickupLocation.longitude,
+                },
+                passengerId: request.passengerId,
+                passengerName: request.passengerName,
+                passengersCount: 1,
+              });
+
+              // Add pickup point to Redux store
               dispatch(addPickupPoint({
                 location: {
                   latitude: request.pickupLocation.latitude,
@@ -89,7 +101,7 @@ const RideRequests = () => {
                 },
                 passengerId: request.passengerId,
                 passengerName: request.passengerName,
-                passengersCount: 1, // Default to 1, can be modified later
+                passengersCount: 1,
               }));
 
               Alert.alert(
@@ -334,7 +346,7 @@ const RideRequests = () => {
 
                 <View style={styles.requestDetails}>
                   <View style={styles.locationRow}>
-                    <Ionicons name="location" size={18} color="#0a0a0aff" />
+                    <Ionicons name="location" size={18} color="#999" />
                     <View style={styles.locationInfo}>
                       <ThemedText style={styles.locationText} numberOfLines={1}>
                         {request.pickupLocation.address}
@@ -373,11 +385,10 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#030303ff',
   },
   subtitle: {
     fontSize: 16,
-    color: '#000000ff',
+    color: '#666',
     marginTop: 5,
   },
   loadingContainer: {
@@ -442,11 +453,11 @@ const styles = StyleSheet.create({
   passengerName: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#000000ff',
+    color: '#333',
   },
   timeAgo: {
     fontSize: 12,
-    color: '#0c0b0bff',
+    color: '#999',
     marginTop: 2,
   },
   statusBadge: {
@@ -475,7 +486,7 @@ const styles = StyleSheet.create({
   },
   locationLabel: {
     fontSize: 12,
-    color: '#000000ff',
+    color: '#999',
     marginBottom: 2,
   },
   locationText: {

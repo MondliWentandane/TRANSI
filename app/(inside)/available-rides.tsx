@@ -48,7 +48,7 @@ const AvailableRides = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [requestingRide, setRequestingRide] = useState(false);
   
-  // New state for pickup point selection
+  //== state for pickup point selection
   const [showRouteMap, setShowRouteMap] = useState(false);
   const [selectedPickupPoint, setSelectedPickupPoint] = useState<Coordinate | null>(null);
   const [mapRegion, setMapRegion] = useState<any>(null);
@@ -86,9 +86,9 @@ const AvailableRides = () => {
       }));
 
       setDrivers(driversWithFare);
-      console.log('✅ Found', driversWithFare.length, 'available drivers');
+      console.log('Found', driversWithFare.length, 'available drivers');
     } catch (error) {
-      console.error('❌ Error fetching drivers:', error);
+      console.error('Error fetching drivers:', error);
       Alert.alert('Error', 'Failed to load available drivers');
     } finally {
       setLoading(false);

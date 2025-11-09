@@ -8,7 +8,7 @@ import ThemedButton from '@/components/ThemedButton';
 import { Ionicons } from '@expo/vector-icons';
 import { useUser } from '@/hooks/useUser';
 import { updateAvailableSeats } from '@/store/slices/driverRouteSlice';
-import MapView, { Marker, Polyline } from 'react-native-maps';
+import MapView, { Marker, Polyline, Circle } from 'react-native-maps';
 import { useLocation } from '@/hooks/useLocation';
 import { driverRouteService } from '@/lib/driverRouteService';
 
@@ -58,25 +58,27 @@ const ActiveRides = () => {
         destination: finalDestination,
         isActive: isRouteActive,
         estimatedArrival: calculateETA(),
+        pickupPoints: pickupPoints,
       };
 
-      console.log('Attempting to save to AppWrite...', {
+      console.log('💾 Attempting to save to AppWrite...', {
         driverId: user.id,
         driverName: user.name,
         vehicleType: vehicleType,
-        vehicleNumber: vehicleNumber
+        vehicleNumber: vehicleNumber,
+        pickupPointsCount: pickupPoints.length
       });
 
       const result = await driverRouteService.createOrUpdateRoute(routeData);
       setAppWriteRouteId(result.$id);
       
-      console.log('Successfully saved to AppWrite! Route ID:', result.$id);
+      console.log('✅ Successfully saved to AppWrite! Route ID:', result.$id);
       
     } catch (error) {
-      console.error('Failed to save to AppWrite:', error);
+      console.error('❌ Failed to save to AppWrite:', error);
       Alert.alert(
-        'Error', 
-        'Please check your connection.',
+        'Sync Error', 
+        'Could not sync route data with server. Please check your connection.',
         [{ text: 'OK' }]
       );
     } finally {
@@ -108,44 +110,13 @@ const ActiveRides = () => {
   };
 
   useEffect(() => {
-    console.log('=== ACTIVE RIDES PAGE DATA ===');
-    console.log('Driver User:', {
-      id: user?.id,
-      name: user?.name,
-      email: user?.email,
-      role: user?.role,
-      isDriverApproved: user?.isDriverApproved,
-      vehicleInfo: user?.vehicleInfo
-    });
-    
-    console.log('Route Data for Appwrite (active_routes table):', {
-      driverId: user?.id || 'N/A',
-      driverName: user?.name || 'N/A',
-      vehicleType: vehicleType,
-      vehicleNumber: vehicleNumber,
-      capacity: vehicleCapacity,
-      availableSeats: availableSeats,
-      route: plannedRoute,
-      currentLocation: userLocation,
-      destination: finalDestination,
-      isActive: isRouteActive,
-      estimatedArrival: calculateETA(),
-    });
-
-    console.log('Final Destination:', finalDestination);
-    console.log('Planned Route Coordinates:', plannedRoute);
-    console.log('Available Seats:', availableSeats, '/', vehicleCapacity);
-    console.log('Pickup Points:', pickupPoints);
-    console.log('User Location:', userLocation);
-    console.log('Vehicle Type:', vehicleType);
-    console.log('Vehicle Number:', vehicleNumber);
-    console.log('AppWrite Route ID:', appWriteRouteId);
-    console.log('=== END ACTIVE RIDES DATA ===');
-  }, [user, plannedRoute, isRouteActive, availableSeats, vehicleCapacity, finalDestination, pickupPoints, userLocation, vehicleType, vehicleNumber, appWriteRouteId]);
-
-  useEffect(() => {
     if (isRouteActive && plannedRoute.length > 0 && userLocation) {
-      const coordinates = plannedRoute;
+      const coordinates = [
+        userLocation,
+        ...plannedRoute,
+        ...(pickupPoints.map(p => p.location) || [])
+      ];
+      
       const latitudes = coordinates.map(coord => coord.latitude);
       const longitudes = coordinates.map(coord => coord.longitude);
       
@@ -163,7 +134,7 @@ const ActiveRides = () => {
       
       setMapRegion(region);
     }
-  }, [isRouteActive, plannedRoute, userLocation]);
+  }, [isRouteActive, plannedRoute, userLocation, pickupPoints]);
 
   const handleIncreaseSeats = () => {
     if (availableSeats < vehicleCapacity) {
@@ -185,7 +156,7 @@ const ActiveRides = () => {
   const handleManualSync = async () => {
     if (isRouteActive) {
       await saveRouteToAppWrite();
-      Alert.alert('Complete', 'All your routes are safely saved online and up-to-date.');
+      Alert.alert('Sync Complete', 'Route data synced with server.');
     }
   };
 
@@ -200,7 +171,7 @@ const ActiveRides = () => {
         </View>
 
         <View style={styles.setupContainer}>
-          <Ionicons name="car-outline" size={64} color="#585757ff" />
+          <Ionicons name="car-outline" size={64} color="#ccc" />
           <ThemedText style={styles.setupTitle}>No Active Ride</ThemedText>
           <ThemedText style={styles.setupText}>
             Set up your route and start accepting passengers
@@ -210,7 +181,7 @@ const ActiveRides = () => {
             onPress={() => router.push('/(driver)/route-setup')}
             style={styles.setupButton}
           >
-            <ThemedText style={{fontSize: 17}}>Set Up Route</ThemedText>
+            <ThemedText>Set Up Route</ThemedText>
           </ThemedButton>
         </View>
       </ThemedView>
@@ -223,8 +194,8 @@ const ActiveRides = () => {
         <ThemedText style={styles.title}>Active Ride</ThemedText>
         <ThemedText style={styles.subtitle}>
           Available Seats: {availableSeats}/{vehicleCapacity}
-          {appWriteRouteId && ` • Successfully`}
-          {isSavingToAppWrite && ` • Loading...`}
+          {appWriteRouteId && ` • Synced ✅`}
+          {isSavingToAppWrite && ` • Syncing...`}
         </ThemedText>
       </View>
 
@@ -237,7 +208,6 @@ const ActiveRides = () => {
           >
             <Ionicons name="notifications" size={20} color="white" />
             <ThemedText style={styles.requestsTabText}>View Ride Requests</ThemedText>
-            {/* You can add a badge for pending requests count here */}
           </ThemedButton>
         </View>
 
@@ -249,7 +219,7 @@ const ActiveRides = () => {
             color={appWriteRouteId ? "#4CAF50" : "#ff9800"} 
           />
           <ThemedText style={styles.appWriteStatusText}>
-            {appWriteRouteId ? 'Route successfully saved' : 'Connecting to server...'}
+            {appWriteRouteId ? 'Route synced with server' : 'Connecting to server...'}
           </ThemedText>
           <ThemedButton 
             onPress={handleManualSync}
@@ -257,13 +227,13 @@ const ActiveRides = () => {
             disabled={isSavingToAppWrite}
           >
             <Ionicons name="refresh" size={16} color="white" />
-            <ThemedText style={styles.syncButtonText}>Refresh</ThemedText>
+            <ThemedText style={styles.syncButtonText}>Sync</ThemedText>
           </ThemedButton>
         </View>
 
         {/* Route Map */}
         <View style={styles.mapContainer}>
-          <ThemedText style={styles.sectionTitle}>Current Route</ThemedText>
+          <ThemedText style={styles.sectionTitle}>Current Route & Passengers</ThemedText>
           {mapRegion ? (
             <MapView
               style={styles.map}
@@ -309,29 +279,67 @@ const ActiveRides = () => {
                 </Marker>
               )}
 
-              {/* Pickup Points with Yellow Markers */}
-            {pickupPoints.map((point, index) => (
-              <Marker
-                key={`pickup-${index}-${point.passengerId}`}
-                coordinate={point.location}
-                title={`Pickup: ${point.passengerName}`}
-                description={`${point.passengersCount} passenger(s)`}
-                anchor={{ x: 0.5, y: 0.5 }}
-              >
-                <View style={styles.pickupMarker}>
-                  <Ionicons name="person" size={12} color="white" />
-                  <ThemedText style={styles.pickupMarkerText}>
-                    {point.passengersCount}
-                  </ThemedText>
-                </View>
-              </Marker>
-            ))}
+              {/* Pickup Points - Shows BOTH passenger location AND pickup point */}
+              {pickupPoints.map((point, index) => (
+                <React.Fragment key={`passenger-${index}-${point.passengerId}`}>
+                  {/* Pickup Point Marker (Orange - where driver will pick them up) */}
+                  <Marker
+                    coordinate={point.location}
+                    title={`Pickup: ${point.passengerName}`}
+                    description={`${point.passengersCount} passenger(s) - Pickup Point`}
+                    anchor={{ x: 0.5, y: 0.5 }}
+                  >
+                    <View style={styles.pickupMarker}>
+                      <Ionicons name="hand-left" size={14} color="white" />
+                      <ThemedText style={styles.pickupMarkerText}>
+                        {index + 1}
+                      </ThemedText>
+                    </View>
+                  </Marker>
+
+                  {/* Passenger Current Location Circle (Blue - where passenger actually is) */}
+                  <Circle
+                    center={point.location}
+                    radius={50}
+                    strokeColor="rgba(48, 69, 189, 0.5)"
+                    fillColor="rgba(48, 69, 189, 0.2)"
+                  />
+                  
+                  {/* Small marker for passenger's actual location */}
+                  <Marker
+                    coordinate={point.location}
+                    title={point.passengerName}
+                    description="Passenger location"
+                    anchor={{ x: 0.5, y: 0.5 }}
+                  >
+                    <View style={styles.passengerLocationMarker}>
+                      <Ionicons name="person" size={10} color="white" />
+                    </View>
+                  </Marker>
+                </React.Fragment>
+              ))}
             </MapView>
           ) : (
             <View style={styles.mapPlaceholder}>
               <ThemedText>Loading map...</ThemedText>
             </View>
           )}
+          
+          {/* Map Legend */}
+          <View style={styles.mapLegend}>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendIcon, { backgroundColor: '#FFA500' }]}>
+                <Ionicons name="hand-left" size={12} color="white" />
+              </View>
+              <ThemedText style={styles.legendText}>Pickup Point</ThemedText>
+            </View>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendIcon, { backgroundColor: '#3045bdff' }]}>
+                <Ionicons name="person" size={12} color="white" />
+              </View>
+              <ThemedText style={styles.legendText}>Passenger Location</ThemedText>
+            </View>
+          </View>
         </View>
 
         {/* Vehicle Information */}
@@ -364,6 +372,12 @@ const ActiveRides = () => {
         {pickupPoints.length > 0 && (
           <View style={styles.pickupPointsSection}>
             <ThemedText style={styles.sectionTitle}>Scheduled Pickups</ThemedText>
+            <View style={styles.pickupInfoNote}>
+              <Ionicons name="information-circle" size={16} color="#3045bdff" />
+              <ThemedText style={styles.pickupInfoNoteText}>
+                Orange markers show pickup points. Blue circles show passenger's current location.
+              </ThemedText>
+            </View>
             {pickupPoints.map((point, index) => (
               <View key={index} style={styles.pickupPointItem}>
                 <View style={styles.pickupMarkerSmall}>
@@ -376,9 +390,18 @@ const ActiveRides = () => {
                   <ThemedText style={styles.passengerCount}>
                     {point.passengersCount} passenger(s)
                   </ThemedText>
-                  <ThemedText style={styles.pickupLocationText}>
-                    📍 Lat: {point.location.latitude.toFixed(4)}, Lng: {point.location.longitude.toFixed(4)}
-                  </ThemedText>
+                  <View style={styles.locationDetails}>
+                    <Ionicons name="location" size={14} color="#FFA500" />
+                    <ThemedText style={styles.pickupLocationText}>
+                      Pickup: Lat {point.location.latitude.toFixed(4)}, Lng {point.location.longitude.toFixed(4)}
+                    </ThemedText>
+                  </View>
+                  <View style={styles.locationDetails}>
+                    <Ionicons name="person" size={14} color="#3045bdff" />
+                    <ThemedText style={styles.currentLocationText}>
+                      Passenger may be nearby this pickup point
+                    </ThemedText>
+                  </View>
                 </View>
               </View>
             ))}
@@ -496,11 +519,10 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#2c2c2cff',
   },
   subtitle: {
     fontSize: 16,
-    color: '#2c2c2cff',
+    color: '#666',
     marginTop: 5,
   },
   content: {
@@ -571,11 +593,10 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     marginTop: 16,
     marginBottom: 8,
-    color: '#333',
   },
   setupText: {
     fontSize: 16,
-    color: '#030303ff',
+    color: '#666',
     textAlign: 'center',
     marginBottom: 20,
   },
@@ -594,19 +615,48 @@ const styles = StyleSheet.create({
     color: '#333',
   },
   map: {
-    height: 250,
+    height: 300,
     borderRadius: 12,
     overflow: 'hidden',
   },
   mapPlaceholder: {
-    height: 250,
+    height: 300,
     borderRadius: 12,
     backgroundColor: '#f0f0f0',
     justifyContent: 'center',
     alignItems: 'center',
   },
+  mapLegend: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    backgroundColor: 'white',
+    padding: 12,
+    borderRadius: 8,
+    marginTop: 10,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  legendIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  legendText: {
+    fontSize: 12,
+    color: '#666',
+  },
   markerCurrent: {
-    backgroundColor: '#0f189cff',
+    backgroundColor: '#4CAF50',
     padding: 8,
     borderRadius: 20,
     borderWidth: 3,
@@ -615,7 +665,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   markerDestination: {
-    backgroundColor: '#03c212ff',
+    backgroundColor: '#ff4444',
     padding: 8,
     borderRadius: 20,
     borderWidth: 3,
@@ -624,15 +674,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   pickupMarker: {
-    backgroundColor: '#fcd00cff',
+    backgroundColor: '#FFA500',
     padding: 8,
-    borderRadius: 16,
+    borderRadius: 20,
     borderWidth: 3,
     borderColor: 'white',
     justifyContent: 'center',
     alignItems: 'center',
     flexDirection: 'row',
-    gap: 2,
+    gap: 4,
     elevation: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -643,6 +693,20 @@ const styles = StyleSheet.create({
     color: 'white',
     fontSize: 10,
     fontWeight: 'bold',
+  },
+  passengerLocationMarker: {
+    backgroundColor: '#3045bdff',
+    padding: 6,
+    borderRadius: 15,
+    borderWidth: 2,
+    borderColor: 'white',
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 3,
   },
   vehicleInfo: {
     backgroundColor: 'white',
@@ -666,9 +730,24 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 2,
   },
-  pickupPointItem: {
+  pickupInfoNote: {
     flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: '#E3F2FD',
+    padding: 10,
+    borderRadius: 8,
+    marginBottom: 12,
+    gap: 8,
+  },
+  pickupInfoNoteText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#1976D2',
+    lineHeight: 16,
+  },
+  pickupPointItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     padding: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#f0f0f0',
@@ -700,10 +779,21 @@ const styles = StyleSheet.create({
     color: '#666',
     marginTop: 2,
   },
+  locationDetails: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 6,
+    gap: 6,
+  },
   pickupLocationText: {
     fontSize: 12,
-    color: '#999',
-    marginTop: 4,
+    color: '#FFA500',
+    fontWeight: '500',
+  },
+  currentLocationText: {
+    fontSize: 12,
+    color: '#3045bdff',
+    fontStyle: 'italic',
   },
   seatManagement: {
     backgroundColor: 'white',

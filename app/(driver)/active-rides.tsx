@@ -194,8 +194,8 @@ const ActiveRides = () => {
         <ThemedText style={styles.title}>Active Ride</ThemedText>
         <ThemedText style={styles.subtitle}>
           Available Seats: {availableSeats}/{vehicleCapacity}
-          {appWriteRouteId && ` • Synced ✅`}
-          {isSavingToAppWrite && ` • Syncing...`}
+          {appWriteRouteId && ` • Up to date`}
+          {isSavingToAppWrite && ` • Updating...`}
         </ThemedText>
       </View>
 
@@ -213,13 +213,13 @@ const ActiveRides = () => {
 
         {/* AppWrite Status */}
         <View style={styles.appWriteStatus}>
-          <Ionicons 
-            name={appWriteRouteId ? "cloud-done" : "cloud-offline"} 
-            size={20} 
-            color={appWriteRouteId ? "#4CAF50" : "#ff9800"} 
+          <Ionicons
+            name={appWriteRouteId ? "cloud-done" : "cloud-offline"}
+            size={20}
+            color={appWriteRouteId ? "#4CAF50" : "#ff9800"}
           />
           <ThemedText style={styles.appWriteStatusText}>
-            {appWriteRouteId ? 'Route synced with server' : 'Connecting to server...'}
+            {appWriteRouteId ? 'All route data saved ' : 'Just a moment...'}
           </ThemedText>
           <ThemedButton 
             onPress={handleManualSync}
@@ -227,7 +227,7 @@ const ActiveRides = () => {
             disabled={isSavingToAppWrite}
           >
             <Ionicons name="refresh" size={16} color="white" />
-            <ThemedText style={styles.syncButtonText}>Sync</ThemedText>
+            <ThemedText style={styles.syncButtonText}>Reload</ThemedText>
           </ThemedButton>
         </View>
 

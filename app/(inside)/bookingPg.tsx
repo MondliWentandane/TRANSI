@@ -277,6 +277,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     width: "20%",
     backgroundColor: '#ff4444',
+    paddingLeft: 10
   },
   logoutText: {
     color: '#fff',

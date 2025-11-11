@@ -278,7 +278,7 @@ const AvailableRides = () => {
                 ]
               );
             } catch (error) {
-              console.error('❌ Error creating ride request:', error);
+              console.error('Error creating ride request:', error);
               Alert.alert('Error', 'Failed to send ride request. Please try again.');
             } finally {
               setRequestingRide(false);

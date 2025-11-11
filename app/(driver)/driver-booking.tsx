@@ -203,8 +203,8 @@ const DriverBooking = () => {
               <Ionicons name='location-sharp' size={31} color="#3045bdff"/>
             </ThemedView>
             <ThemedView style={styles.destWords}>
-              <ThemedText style={[{fontSize: 20, marginTop: 1}]}>Selected Destination</ThemedText>
-              <ThemedText style={[{fontSize: 14, marginTop: 1}]}>{destination.address}</ThemedText>
+              <ThemedText style={[{fontSize: 20, marginTop: 1, color: "#070505ff"}]}>Selected Destination</ThemedText>
+              <ThemedText style={[{fontSize: 14, marginTop: 1, color: "#070505ff"}]}>{destination.address}</ThemedText>
             </ThemedView>
             
             <ThemedButton onPress={handleFindRides} style={styles.findRidesButton}>
@@ -287,12 +287,13 @@ const styles = StyleSheet.create({
   logoutBtn: {
     position: 'absolute',
     top: 50,
-    right: 20,
+    right: 10,
     zIndex: 1000, 
     marginTop: 0, 
     borderRadius: 8,
     width: "20%",
     backgroundColor: '#ff4444',
+    paddingLeft: 10
   },
   driverModeButton: {
     position: 'absolute',

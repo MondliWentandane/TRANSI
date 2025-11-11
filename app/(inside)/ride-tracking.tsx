@@ -419,7 +419,7 @@ const RideTracking = () => {
         {/* Accepted Requests */}
         {acceptedRequests.length > 0 && (
           <View style={styles.section}>
-            <ThemedText style={styles.sectionTitle}>✅ Accepted Rides</ThemedText>
+            <ThemedText style={styles.sectionTitle}>Accepted Rides</ThemedText>
             {acceptedRequests.map((request) => {
               const statusConfig = getStatusConfig(request.status);
               return (
@@ -427,7 +427,7 @@ const RideTracking = () => {
                   <View style={styles.requestHeader}>
                     <View>
                       <ThemedText style={styles.driverName}>
-                        Driver: {request.driverId || 'Unknown Driver'}
+                        Driver: {request.driverId || 'Driver'}
                       </ThemedText>
                       <ThemedText style={styles.timeAgo}>
                         {formatTimeAgo(request.$createdAt)}
@@ -493,7 +493,7 @@ const RideTracking = () => {
         {/* Pending Requests */}
         {pendingRequests.length > 0 && (
           <View style={styles.section}>
-            <ThemedText style={styles.sectionTitle}>⏳ Pending Requests</ThemedText>
+            <ThemedText style={styles.sectionTitle}> Pending Requests</ThemedText>
             {pendingRequests.map((request) => {
               const statusConfig = getStatusConfig(request.status);
               return (
@@ -501,7 +501,7 @@ const RideTracking = () => {
                   <View style={styles.requestHeader}>
                     <View>
                       <ThemedText style={styles.driverName}>
-                        Waiting for {request.driverId || 'driver'} to respond
+                        Waiting for {'driver'} to respond
                       </ThemedText>
                       <ThemedText style={styles.timeAgo}>
                         {formatTimeAgo(request.$createdAt)}
@@ -631,7 +631,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    marginLeft: 12,
+    marginLeft: 76,
     color: '#333',
   },
   backButton: {
@@ -830,7 +830,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#ff4444',
     borderRadius: 8,
-    paddingVertical: 12,
+    paddingVertical: 3,
     gap: 8,
   },
   cancelTrackingButtonText: {
@@ -956,13 +956,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#3045bdff',
     borderRadius: 8,
-    paddingVertical: 12,
+    paddingVertical: 10,
     gap: 8,
   },
   trackButtonText: {
     color: 'white',
     fontSize: 16,
     fontWeight: '600',
+
   },
   acceptedMessage: {
     flexDirection: 'row',

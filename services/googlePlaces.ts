@@ -1,7 +1,7 @@
 // services/googlePlaces.ts
 import { Location } from '@/types/ride';
 
-const GOOGLE_API_KEY = "AIzaSyDNitt_Uk06MyarxQdVN8f9qQb8hP8k7o4";
+const GOOGLE_API_KEY = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY!;
 
 export interface GooglePlacePrediction {
   description: string;
